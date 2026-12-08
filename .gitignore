@@ -7,6 +7,10 @@ storage/
 backups/
 # Environnements et caches
 .venv/
+.venv-win/
 __pycache__/
 *.pyc
 logs/
+# Build exe PyInstaller
+dist/
+build/

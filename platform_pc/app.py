@@ -31,7 +31,8 @@ from pydantic import BaseModel
 
 if getattr(sys, "frozen", False):
     BASE = Path(sys.executable).resolve().parent
-    _DEFAULT_DB = BASE / "master.db"
+    _cands = [BASE, BASE.parent, BASE.parent.parent, BASE.parent.parent.parent]
+    _DEFAULT_DB = next((p / "master.db" for p in _cands if (p / "master.db").exists()), BASE / "master.db")
 else:
     BASE = Path(__file__).resolve().parent
     _DEFAULT_DB = BASE.parent / "master.db"
@@ -631,11 +632,32 @@ def cad_python():
     for c in candidates:
         if c.exists():
             return str(c)
+    if getattr(sys, "frozen", False):
+        # En mode exe, sys.executable est l'exe lui-meme : on cherche un python externe
+        # (installe sur la machine, build123d requis pour le worker CAD).
+        import shutil
+
+        for name in ("python.exe", "python"):
+            found = shutil.which(name)
+            if found:
+                return found
     return sys.executable
 
 
+def worker_script(name: str) -> Path:
+    """Localise un worker tools/<name> : dev, exe one-dir (_MEIPASS), ou arbre parent."""
+    cands = [BASE / "tools" / name, BASE.parent / "tools" / name,
+             BASE.parent.parent / "tools" / name, BASE.parent.parent.parent / "tools" / name]
+    if hasattr(sys, "_MEIPASS"):
+        cands.insert(0, Path(sys._MEIPASS) / "tools" / name)
+    for c in cands:
+        if c.exists():
+            return c
+    return cands[0]
+
+
 def run_cad_worker(spec: dict, project_id: int) -> dict:
-    script = BASE / "tools" / "cad_generate.py"
+    script = worker_script("cad_generate.py")
     if not script.exists():
         raise HTTPException(503, "Worker CAD absent: platform_pc/tools/cad_generate.py")
     req_dir = STORAGE / "projects" / str(project_id) / "requests"
@@ -854,32 +876,117 @@ def generate_assembly(assembly_id: int, explode: float = 0.0):
             "geometry": result.get("geometry", {}), "warnings": result.get("warnings", [])}
 
 
-# ------------------------------------------------------------------ Simulation (infra Phase 8)
+# ------------------------------------------------------------------ Simulation (Phase 8)
+def fem_binaries():
+    """Localise ccx et gmsh : env, PATH, puis l'environnement conda local ~/.venvs/fem-env."""
+    if os.environ.get("PROJET_CAO_NO_FEM"):
+        return None, None
+    home_env = Path.home() / ".venvs" / "fem-env" / "bin"
+    win_env = Path.home() / ".venvs" / "fem-env" / "Scripts"
+
+    def find(env_name, *names):
+        env_val = os.environ.get(env_name)
+        if env_val:
+            return env_val
+        found = shutil.which(names[0])
+        if found:
+            return found
+        for base in (home_env, win_env):
+            for n in names:
+                cand = base / n
+                if cand.exists():
+                    return str(cand)
+        return None
+
+    return find("CCX_PATH", "ccx", "ccx.exe"), find("GMSH_PATH", "gmsh", "gmsh.exe")
+
+
+def run_fem_worker(step_abs: Path, out_dir: Path, name: str, params: dict, ccx: str, gmsh: str):
+    script = worker_script("fem_run.py")
+    if not script.exists():
+        raise HTTPException(503, "Worker FEM absent: platform_pc/tools/fem_run.py")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    req = {"step_path": str(step_abs), "output_dir": str(out_dir), "name": name,
+           "ccx_path": ccx, "gmsh_path": gmsh, "params": params}
+    req_path = out_dir / f"{name}_request.json"
+    req_path.write_text(json.dumps(req), encoding="utf-8")
+    proc = subprocess.run(
+        [sys.executable, str(script), "--request", str(req_path)],
+        capture_output=True, text=True, timeout=960)
+    for line in (proc.stdout or "").splitlines():
+        if line.startswith("RESULT_JSON="):
+            return json.loads(line[len("RESULT_JSON="):])
+    raise HTTPException(502, f"Worker FEM sans resultat (code {proc.returncode}): {(proc.stderr or proc.stdout)[-400:]}")
+
+
 @app.post("/api/projects/{project_id}/simulations")
-def create_simulation(project_id: int, document_id: int):
+def create_simulation(project_id: int, document_id: int,
+                      force_N: float = 1000.0, youngs_mpa: float = 200000.0,
+                      poisson: float = 0.3, mesh_size_mm: float | None = None):
     con = get_db()
     try:
         ensure_platform_tables(con)
         get_project_or_404(con, project_id)
-        if not con.execute("SELECT 1 FROM documents WHERE id=? AND project_id=?",
-                           (document_id, project_id)).fetchone():
+        doc = con.execute("SELECT * FROM documents WHERE id=? AND project_id=?",
+                          (document_id, project_id)).fetchone()
+        if not doc:
             raise HTTPException(404, "Document introuvable dans ce projet")
-        ccx = os.environ.get("CCX_PATH") or shutil.which("ccx")
-        if not ccx:
+        step_abs = ROOT / doc["storage_path"]
+        if step_abs.suffix.lower() not in (".step", ".stp") or not step_abs.exists():
+            raise HTTPException(422, "La FEM requiert un document STEP existant")
+        ccx, gmsh = fem_binaries()
+        if not ccx or not gmsh:
+            missing = "CalculiX (ccx)" if not ccx else "gmsh"
             cur = con.execute(
                 "INSERT INTO simulation_jobs(project_id,document_id,solver,status,result_json,created_at) VALUES(?,?,?,'bloque_dependance',?,?)",
                 (project_id, document_id, "calculix",
-                 json.dumps({"error": "CalculiX (ccx) non installe sur cette machine"}), now_iso()))
+                 json.dumps({"error": f"{missing} non installe sur cette machine"}), now_iso()))
             con.commit()
             job = row_to_dict(con.execute("SELECT * FROM simulation_jobs WHERE id=?", (cur.lastrowid,)).fetchone())
             return JSONResponse(job, status_code=202)
         cur = con.execute(
-            "INSERT INTO simulation_jobs(project_id,document_id,solver,status,created_at) VALUES(?,?,?,'cree',?)",
+            "INSERT INTO simulation_jobs(project_id,document_id,solver,status,created_at) VALUES(?,?,?,'en_cours',?)",
             (project_id, document_id, "calculix", now_iso()))
+        job_id = cur.lastrowid
         con.commit()
-        return row_to_dict(con.execute("SELECT * FROM simulation_jobs WHERE id=?", (cur.lastrowid,)).fetchone())
     finally:
         con.close()
+
+    out_dir = STORAGE / "projects" / str(project_id) / "simulations" / f"job{job_id}"
+    params = {"force_N": force_N, "youngs_mpa": youngs_mpa, "poisson": poisson,
+              "mesh_size_mm": mesh_size_mm}
+    doc_ids = {}
+    try:
+        result = run_fem_worker(step_abs, out_dir, f"job{job_id}", params, ccx, gmsh)
+    except Exception as e:  # worker parti ou timeout : job en echec, serveur intact
+        result = {"ok": False, "error": str(e)[:500]}
+    con = get_db()
+    try:
+        if result.get("ok"):
+            for f in result.get("files", []):
+                kind_map = {"INP": "FEM_INP", "FRD": "FEM_FRD", "DAT": "FEM_DAT"}
+                if f["kind"] not in kind_map:
+                    continue
+                fpath = Path(f["path"])
+                rel = str(fpath.relative_to(ROOT)) if fpath.is_relative_to(ROOT) else str(fpath)
+                cur = con.execute(
+                    "INSERT INTO documents(project_id,part_id,filename,kind,sha256,size_bytes,storage_path,created_at)"
+                    " VALUES(?,?,?,?,?,?,?,?)",
+                    (project_id, doc["part_id"], f["filename"], kind_map[f["kind"]],
+                     f["sha256"], f["size_bytes"], rel, now_iso()))
+                doc_ids[f["kind"]] = cur.lastrowid
+            status = "termine"
+        else:
+            status = "echec"
+        con.execute("UPDATE simulation_jobs SET status=?, result_json=? WHERE id=?",
+                    (status, json.dumps(result)[:20000], job_id))
+        log_audit(con, "simulation.run", "simulation_job", job_id,
+                  {"project_id": project_id, "document_id": document_id, "status": status})
+        con.commit()
+        job = row_to_dict(con.execute("SELECT * FROM simulation_jobs WHERE id=?", (job_id,)).fetchone())
+    finally:
+        con.close()
+    return {"job": job, "result": result, "document_ids": doc_ids}
 
 
 # ------------------------------------------------------------------ IA gardee (Phase 10)
@@ -1186,6 +1293,219 @@ def drawing_pdf(part_id: int):
     return FileResponse(out_path, media_type="application/pdf", filename=filename)
 
 
+# ---------------------------------------------------------------- ECAD KiCad
+def _sexpr_tokens(text):
+    toks, i, n = [], 0, len(text)
+    while i < n:
+        c = text[i]
+        if c in " \t\r\n":
+            i += 1
+        elif c == "(" or c == ")":
+            toks.append(c)
+            i += 1
+        elif c == '"':
+            j = i + 1
+            buf = []
+            while j < n:
+                if text[j] == "\\" and j + 1 < n:
+                    buf.append(text[j + 1])
+                    j += 2
+                elif text[j] == '"':
+                    break
+                else:
+                    buf.append(text[j])
+                    j += 1
+            toks.append('"' + "".join(buf) + '"')
+            i = j + 1
+        else:
+            j = i
+            while j < n and text[j] not in " \t\r\n()":
+                j += 1
+            toks.append(text[i:j])
+            i = j
+    return toks
+
+
+def _parse_sexpr(text):
+    root, stack = [], []
+    cur = root
+    for tok in _sexpr_tokens(text):
+        if tok == "(":
+            node = []
+            cur.append(node)
+            stack.append(cur)
+            cur = node
+        elif tok == ")":
+            if not stack:
+                raise ValueError("Parenthese fermante en trop")
+            cur = stack.pop()
+        else:
+            cur.append(tok)
+    if stack:
+        raise ValueError("Parenthese non fermee")
+    return root
+
+
+def _sexpr_all(node, head, out=None):
+    if out is None:
+        out = []
+    if isinstance(node, list):
+        if node and node[0] == head:
+            out.append(node)
+        for ch in node:
+            _sexpr_all(ch, head, out)
+    return out
+
+
+def _sexpr_child(node, head):
+    if isinstance(node, list):
+        for ch in node:
+            if isinstance(ch, list) and ch and ch[0] == head:
+                return ch
+    return None
+
+
+def _unq(tok):
+    return tok[1:-1] if isinstance(tok, str) and len(tok) >= 2 and tok[0] == '"' else tok
+
+
+def _f(v, default=0.0):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return default
+
+
+def parse_kicad_pcb(text):
+    """Parse un .kicad_pcb (S-expression) : empreintes, contour Edge.Cuts, epaisseur."""
+    tree = _parse_sexpr(text)
+    top = tree[0] if tree else []
+    footprints = []
+    for fp in _sexpr_all(top, "footprint"):
+        libname = _unq(fp[1]) if len(fp) > 1 else "?"
+        ref, val = "?", ""
+        for prop in _sexpr_all(fp, "property"):
+            if len(prop) > 2:
+                pname = _unq(prop[1])
+                if pname == "Reference":
+                    ref = _unq(prop[2])
+                elif pname == "Value":
+                    val = _unq(prop[2])
+        at = _sexpr_child(fp, "at")
+        footprints.append({
+            "library": libname, "reference": ref, "value": val,
+            "x_mm": _f(at[1]) if at and len(at) > 1 else None,
+            "y_mm": _f(at[2]) if at and len(at) > 2 else None,
+            "layer": _unq(_sexpr_child(fp, "layer")[1]) if _sexpr_child(fp, "layer") and len(_sexpr_child(fp, "layer")) > 1 else ""})
+    pts = []
+    for head in ("gr_line", "gr_rect", "gr_circle", "gr_arc", "gr_poly"):
+        for item in _sexpr_all(top, head):
+            lay = _sexpr_child(item, "layer")
+            if not lay or len(lay) < 2 or _unq(lay[1]) != "Edge.Cuts":
+                continue
+            for sub in ("start", "end", "at", "mid"):
+                p = _sexpr_child(item, sub)
+                if p and len(p) > 2:
+                    pts.append((_f(p[1]), _f(p[2])))
+            rnd = _sexpr_child(item, "radius")
+            ctr = _sexpr_child(item, "at")
+            if rnd and ctr and len(rnd) > 1 and len(ctr) > 2:
+                r = _f(rnd[1])
+                pts += [(_f(ctr[1]) - r, _f(ctr[2]) - r), (_f(ctr[1]) + r, _f(ctr[2]) + r)]
+    bbox = None
+    if pts:
+        xs = [p[0] for p in pts]
+        ys = [p[1] for p in pts]
+        bbox = {"x_min": round(min(xs), 3), "x_max": round(max(xs), 3),
+                "y_min": round(min(ys), 3), "y_max": round(max(ys), 3),
+                "size_x_mm": round(max(xs) - min(xs), 3), "size_y_mm": round(max(ys) - min(ys), 3)}
+    thickness = None
+    m = re.search(r"\(thickness\s+([\d.]+)\)", text)
+    if m:
+        thickness = _f(m.group(1))
+    return {"footprints": footprints, "footprint_count": len(footprints),
+            "board_bbox_mm": bbox, "thickness_mm": thickness}
+
+
+@app.post("/api/projects/{project_id}/ecad/import-kicad")
+async def import_kicad(project_id: int, file: UploadFile = File(...)):
+    """Importe un .kicad_pcb/.kicad_sch : document ECAD + BOM synthetisee depuis les empreintes."""
+    safe_name = Path(file.filename or "board.kicad_pcb").name
+    ext = Path(safe_name).suffix.lower()
+    if ext not in (".kicad_pcb", ".kicad_sch"):
+        raise HTTPException(422, "Fichier KiCad attendu (.kicad_pcb ou .kicad_sch)")
+    dest_dir = (STORAGE / "projects" / str(project_id)).resolve()
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    dest = dest_dir / safe_name
+    if not dest.resolve().is_relative_to(STORAGE.resolve()):
+        raise HTTPException(422, "Chemin refuse")
+    h, size, too_big = hashlib.sha256(), 0, False
+    with open(dest, "wb") as out:
+        while chunk := await file.read(1024 * 1024):
+            size += len(chunk)
+            if size > MAX_UPLOAD_BYTES:
+                too_big = True
+                break
+            out.write(chunk)
+            h.update(chunk)
+    if too_big:
+        dest.unlink(missing_ok=True)
+        raise HTTPException(413, "Fichier trop volumineux")
+    text = dest.read_text(encoding="utf-8", errors="replace")
+    warnings = []
+    summary = {}
+    try:
+        if ext == ".kicad_pcb":
+            summary = parse_kicad_pcb(text)
+        else:
+            tree = _parse_sexpr(text)
+            syms = [s for s in _sexpr_all(tree, "symbol") if _sexpr_child(s, "lib_id")]
+            summary = {"symbol_count": len(syms),
+                       "symbols": [_unq(_sexpr_child(s, "lib_id")[1]) for s in syms[:500] if len(_sexpr_child(s, "lib_id")) > 1]}
+    except ValueError as e:
+        warnings.append(f"Parse S-expression echoue: {e}")
+        summary = {}
+    rel = str(dest.relative_to(ROOT)) if dest.is_relative_to(ROOT) else str(dest)
+    con = get_db()
+    try:
+        ensure_platform_tables(con)
+        get_project_or_404(con, project_id)
+        cur = con.execute(
+            "INSERT INTO documents(project_id,part_id,filename,kind,sha256,size_bytes,storage_path,created_at)"
+            " VALUES(?,?,?,?,?,?,?,?)",
+            (project_id, None, safe_name, EXT_TO_KIND.get(ext, "ECAD"), h.hexdigest(), size, rel, now_iso()))
+        doc_id = cur.lastrowid
+        bom_created = 0
+        if ext == ".kicad_pcb" and summary.get("footprints") is not None:
+            agg = {}
+            for fp in summary["footprints"]:
+                key = (fp["library"], fp["value"])
+                agg.setdefault(key, []).append(fp["reference"])
+            con.execute("DELETE FROM bom_items WHERE project_id=? AND notes LIKE 'ECAD import%'", (project_id,))
+            for (libname, val), refs in agg.items():
+                label = libname + (f" ({val})" if val else "")
+                con.execute(
+                    "INSERT INTO bom_items(project_id,parent_part_id,child_name,quantity,unit,notes,created_at)"
+                    " VALUES(?,?,?,?,?,?,?)",
+                    (project_id, None, label[:200], len(refs), "piece",
+                     f"ECAD import {safe_name} refs={','.join(refs[:12])}", now_iso()))
+                bom_created += 1
+        log_audit(con, "ecad.import_kicad", "document", doc_id,
+                  {"project_id": project_id, "file": safe_name, "bom_lines": bom_created})
+        con.commit()
+    finally:
+        con.close()
+    return {"document_id": doc_id, "filename": safe_name, "sha256": h.hexdigest(),
+            "size_bytes": size, "bom_lines_created": bom_created,
+            "footprint_count": summary.get("footprint_count"),
+            "symbol_count": summary.get("symbol_count"),
+            "board_bbox_mm": summary.get("board_bbox_mm"),
+            "thickness_mm": summary.get("thickness_mm"),
+            "footprints": summary.get("footprints", [])[:500],
+            "symbols": summary.get("symbols", [])[:500],
+            "warnings": warnings}
+
+
 @app.get("/")
 def index():
     return FileResponse(STATIC / "index.html")
@@ -1193,3 +1513,11 @@ def index():
 
 if STATIC.exists():
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    port = int(os.environ.get("PROJET_CAO_PORT", "8765"))
+    print(f"Projet CAO demarre sur http://127.0.0.1:{port} (DB: {DB_PATH})", flush=True)
+    uvicorn.run(app, host="127.0.0.1", port=port)

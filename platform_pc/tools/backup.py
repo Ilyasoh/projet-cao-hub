@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]  # Projet_CAO/
 BACKUPS = ROOT / "backups"
-EXCLUDE_DIRS = {".venv", "__pycache__", "logs", "backups"}
+EXCLUDE_DIRS = {".venv", ".venv-win", "dist", "build", "__pycache__", "logs", "backups"}
 EXCLUDE_SUFFIX = {".pyc"}
 
 
@@ -39,7 +39,7 @@ def collect_files(stage: Path):
         dst = stage / rel
         dst.parent.mkdir(parents=True, exist_ok=True)
         if src.is_dir():
-            shutil.copytree(src, dst, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "logs", ".venv"))
+            shutil.copytree(src, dst, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "logs", ".venv", ".venv-win", "dist", "build"))
             for p in dst.rglob("*"):
                 if p.is_file():
                     copied.append(str(p.relative_to(stage)))

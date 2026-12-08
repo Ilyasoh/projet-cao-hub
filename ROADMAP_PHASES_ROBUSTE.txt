@@ -75,17 +75,24 @@ PHASE 7 - MISE EN PLAN 2D
       (TechDraw/FreeCAD non installe : la projection exacte vient du DXF du worker.)
 
 PHASE 8 - SIMULATION
-[~] 8.1 CalculiX : infra en place (table simulation_jobs, endpoint), reponse propre
-      202 "bloque_dependance" tant que ccx est absent. Non installe : apt exige sudo
-      (identification interactive requise sur cette machine). A installer par Ilyas :
-      sudo apt install calculix-ccx gmsh, puis CCX_PATH=...
-[~] 8.2 Resultats sur le modele : en attente de 8.1 (maillage STEP non branche).
-[ ] 8.3 CFD OpenFOAM : non commence (depend de 8.1/8.2, machine 16 Go RAM).
+[x] 8.1 CalculiX 2.24 + gmsh installes sans sudo via micromamba (env ~/.venvs/fem-env,
+      packages conda-forge calculix/gmsh). Worker tools/fem_run.py : STEP -> maillage
+      gmsh (-3, inp) -> filtrage elements volumiques -> deck ccx -> run -> parse .frd.
+[x] 8.2 Resultats : deplacement max et von Mises max (contraintes nodales .frd) ;
+      documents FEM_INP/FEM_FRD/FEM_DAT enregistres avec hash. Conditions assumees :
+      face xmin encastree, traction repartie face xmax (+X), materiau elastique lineaire.
+      Test reel plaque : 812 noeuds, 2272 C3D4, disp max 0.0228 mm (theorie barre 0.020),
+      von Mises max 65.2 MPa pour 50 MPa nominaux. Endpoint degrade proprement
+      (202 bloque_dependance) si ccx/gmsh absents.
+[ ] 8.3 CFD OpenFOAM : non fait (machine 16 Go RAM ; a lancer seulement sur besoin reel).
 
 PHASE 9 - ELECTRONIQUE (ECAD)
-[~] 9.1 Projet KiCad lie : documents .kicad_pcb/.kicad_sch acceptes, BOM commune CAO/ECAD
-      via la meme table bom_items. KiCad non present sur la machine.
-[ ] 9.2 kicadStepUp : bloque sans KiCad (aucun binaire trouve le 2026-12-08).
+[x] 9.1 Import KiCad reel : parseur S-expression .kicad_pcb (empreintes avec references,
+      contour Edge.Cuts -> bbox, epaisseur) + BOM synthetisee depuis les empreintes ;
+      .kicad_sch : comptage des symboles. Test pytest vert sur fichier KiCad synthetique.
+[~] 9.2 kicadStepUp/KiCad binaire : indisponible sur cette machine (aucun package
+      conda-forge "kicad", pas d'AppImage officiel joignable, installateur = sudo).
+      Le parseur livre l'essentiel (positions + outline) sans KiCad.
 
 PHASE 10 - IA ENCADREE
 [x] 10.1 IA propose (template+params presents a l'humain), n'execute rien automatiquement.
@@ -99,10 +106,13 @@ PHASE 11 - METIER AUTOMOBILE
 [x] 11.3 Zip fournisseur par projet/revision : STEP+STL+GLB+DXF+PDF + BOM.csv + MANIFEST hashes.
 
 PHASE 12 - VRAIE APPLICATION PC
-[~] 12.1 Raccourci Bureau "Projet CAO - Demarrer" cree (pointe Demarrer_Projet_CAO.bat,
-      tools/creer_raccourci.ps1). Packaging .exe (Tauri/PyInstaller) NON build depuis WSL :
-      le code est pret pour executable fige (sys.frozen, _MEIPASS, BASE=xexe dir).
-[~] 12.2 100% hors-ligne verifie (Three.js vendu, aucun appel reseau runtime) ;
+[x] 12.1 Executable Windows construit et teste : PyInstaller one-dir
+      (platform_pc/dist/ProjetCAO/ProjetCAO.exe + _internal/, build via
+      tools/build_exe.bat dans le venv propre .venv-win). Verifie en reel :
+      /api/health sur la vraie base, page, assets, generation CAD via l'exe
+      (worker bundle tools/, python systeme avec build123d).
+      Raccourci Bureau "Projet CAO - Demarrer" cree (pointe Demarrer_Projet_CAO.bat).
+[x] 12.2 100% hors-ligne verifie (Three.js vendu, aucun appel reseau runtime) ;
       version affichee par /api/health (app 0.2.0).
 [ ] 12.3 Mises a jour zip versionnees : le backup date fait office de snapshot ;
       snapshot base avant migration deja couvert par WAL + backup.py.
@@ -133,6 +143,14 @@ PREUVES D'EXECUTION
   plan PDF+DXF, IA gardee, DBC CAN, zip fournisseur, pytest 10/10 verts,
   lanceur Windows reelement teste (generation CAD Windows OK), raccourci Bureau cree.
   Piece demo nettoye : plaque_demo_80x40 dans storage/projects/1/.
+- 2026-12-08 (suite) FEM/ECAD/EXE termines : CalculiX 2.24+gmsh via micromamba
+  (sans sudo), FEM reelle sur la plaque (disp 0.0228 mm, VM 65.2 MPa) via worker
+  tools/fem_run.py + endpoint (documents .frd/.inp/.dat) ; import KiCad .kicad_pcb
+  parse (empreintes+bbox Edge.Cuts+BOM auto) ; exe PyInstaller construit et teste
+  en reel (health + page + generation CAD via l'exe). Suite pytest : 12/12 verts.
+  Restes honnetes : CFD OpenFOAM (non applicable a cette machine), binaire KiCad/
+  kicadStepUp absent (parseur a la place), STEP AP242 (garde-fou local bloque
+  l'ecriture OCCT directe ; AP214IS neutre conserve).
 - Prochaine action Ilyas : (1) copier un backups/backup_*.zip hors du PC,
-  (2) sudo apt install calculix-ccx gmsh si FEM souhaite, (3) double-clic
-  "Projet CAO - Demarrer" sur le Bureau pour l'usage quotidien.
+  (2) double-clic "Projet CAO - Demarrer" sur le Bureau pour l'usage quotidien
+  (ou platform_pc/dist/ProjetCAO/ProjetCAO.exe directement).

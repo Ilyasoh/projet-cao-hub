@@ -103,9 +103,8 @@ def test_ai_propose_only_no_exec(client, project_id):
     assert params["length"] == 100.0 and params["width"] == 50.0 and params["thickness"] == 3.0
 
 
-def test_simulation_degrades_without_ccx(client, project_id):
-    if shutil.which("ccx"):
-        pytest.skip("ccx present: chemin different")
+def test_simulation_degrades_without_ccx(client, project_id, monkeypatch):
+    monkeypatch.setenv("PROJET_CAO_NO_FEM", "1")  # force la degradation, ccx ou non present
     up = client.post(f"/api/projects/{project_id}/upload",
                      files={"file": ("sim_piece.step", io.BytesIO(b"ISO-10303-21;"), "application/octet-stream")})
     assert up.status_code == 200
@@ -143,3 +142,66 @@ def test_cad_plaque_end_to_end(client, project_id):
     z = zipfile.ZipFile(io.BytesIO(pkg.content))
     assert "BOM.csv" in z.namelist() and "MANIFEST.txt" in z.namelist()
     assert any(n.endswith(".step") for n in z.namelist())
+
+
+FAKE_PCB = """(kicad_pcb (version 20240108) (generator "pcbnew")
+  (general (thickness 1.6))
+  (layers (0 "F.Cu" signal) (31 "Edge.Cuts" user))
+  (gr_line (start 100 80) (end 150 80) (layer "Edge.Cuts") (width 0.1))
+  (gr_line (start 150 80) (end 150 110) (layer "Edge.Cuts") (width 0.1))
+  (gr_line (start 150 110) (end 100 110) (layer "Edge.Cuts") (width 0.1))
+  (gr_line (start 100 110) (end 100 80) (layer "Edge.Cuts") (width 0.1))
+  (footprint "Resistor_SMD:R_0603" (layer "F.Cu") (at 110 90)
+    (property "Reference" "R1" (at 110 88) (layer "F.SilkS"))
+    (property "Value" "10k" (at 110 92) (layer "F.SilkS")))
+  (footprint "Resistor_SMD:R_0603" (layer "F.Cu") (at 130 90)
+    (property "Reference" "R2" (at 130 88) (layer "F.SilkS"))
+    (property "Value" "10k" (at 130 92) (layer "F.SilkS")))
+  (footprint "Package_TO_SOT_SMD:SOT-23" (layer "F.Cu") (at 125 100)
+    (property "Reference" "Q1" (at 125 98) (layer "F.SilkS"))
+    (property "Value" "BC847" (at 125 102) (layer "F.SilkS"))))
+"""
+
+
+def test_ecad_kicad_import(client, project_id):
+    r = client.post(f"/api/projects/{project_id}/ecad/import-kicad",
+                    files={"file": ("demo.kicad_pcb", FAKE_PCB.encode(), "text/plain")})
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["footprint_count"] == 3
+    assert d["thickness_mm"] == 1.6
+    assert d["board_bbox_mm"]["size_x_mm"] == 50.0
+    assert d["board_bbox_mm"]["size_y_mm"] == 30.0
+    assert d["bom_lines_created"] == 2
+    refs = {f["reference"] for f in d["footprints"]}
+    assert refs == {"R1", "R2", "Q1"}
+    bom = client.get(f"/api/projects/{project_id}/bom").json()
+    ecad_lines = [b for b in bom if b["notes"].startswith("ECAD import")]
+    assert len(ecad_lines) == 2
+    bad = client.post(f"/api/projects/{project_id}/ecad/import-kicad",
+                      files={"file": ("x.txt", b"hi", "text/plain")})
+    assert bad.status_code == 422
+
+
+@pytest.mark.slow
+def test_fem_run_end_to_end(client, project_id):
+    import app as appmod
+    ccx, gmsh = appmod.fem_binaries()
+    if not ccx or not gmsh:
+        pytest.skip("ccx/gmsh absents sur cette machine")
+    r = client.post(f"/api/projects/{project_id}/cad/template", json={
+        "template": "plaque", "part_name": "__test_fem",
+        "params": {"length": 80, "width": 40, "thickness": 5, "hole_d": 6, "holes": 2}})
+    assert r.status_code == 200, r.text
+    step_id = r.json()["document_ids"]["STEP"]
+    sim = client.post(f"/api/projects/{project_id}/simulations",
+                      params={"document_id": step_id, "force_N": 10000, "mesh_size_mm": 4.0})
+    assert sim.status_code == 200, sim.text
+    d = sim.json()
+    assert d["job"]["status"] == "termine"
+    res = d["result"]
+    assert res["ok"] is True
+    assert res["nodes"] > 100 and res["elements"] > 100
+    assert res["max_von_mises_mpa"] > 10  # traction 10kN sur 40x5 mm2 = 50 MPa nominaux
+    assert res["max_displacement_mm"] > 0.005
+    assert "FRD" in d["document_ids"] and "INP" in d["document_ids"]

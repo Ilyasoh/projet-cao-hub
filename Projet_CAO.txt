@@ -73,3 +73,12 @@ Detail phase par phase: ROADMAP_PHASES_ROBUSTE.txt
 RESTE BLOQUE (dependances externes, degrade proprement): FEM CalculiX/gmsh et CDF
 OpenFOAM (pas de sudo), KiCad/kicadStepUp (non installe), STEP AP242 (build123d force AP214IS),
 packaging .exe (code pret "frozen", exe non build).
+
+MISE A JOUR FEM/ECAD/EXE (2026-12-08, suite) — termine :
+- FEM reelle : CalculiX 2.24 + gmsh (micromamba, sans sudo) ; plaque demo : 812 noeuds,
+  2272 C3D4, deplacement max 0.0228 mm, von Mises max 65.2 MPa ; documents .frd/.inp/.dat.
+- ECAD reel : import .kicad_pcb parse (empreintes, bbox Edge.Cuts, epaisseur) + BOM auto.
+- Exe Windows : platform_pc/dist/ProjetCAO/ProjetCAO.exe construit et teste en reel
+  (health, page, generation CAD via l'exe). Tests pytest : 12/12 verts.
+- Restes honnetes : CFD OpenFOAM (16 Go RAM), binaire KiCad absent (parseur a la place),
+  STEP AP242 (AP214IS neutre conserve).
