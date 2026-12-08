@@ -20,7 +20,7 @@
   .fill { height: 100%; background: linear-gradient(90deg, #22c55e, #4ade80); }
   .fill.amber { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
   .fill.grey { background: #64748b; }
-  .ph .pct { width: 46px; text-align: right; font-weight: 700; color: #fff; }
+  .ph .pct { width: 62px; text-align: right; font-weight: 700; color: #fff; }
   .cols { display: flex; gap: 22px; }
   .col { flex: 1; background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 16px 18px; }
   .col h3 { font-size: 15px; margin-bottom: 10px; }
@@ -35,64 +35,64 @@
   <p class="sub">Plateforme PC locale type CATIA · Roadmap Phases 0 a 14 · Mise a jour : 8 decembre 2026 · Serveur 127.0.0.1:8765 (health OK)</p>
 
   <div class="kpis">
-    <div class="kpi"><div class="n">30/35</div><div class="l">Elements executes</div></div>
-    <div class="kpi"><div class="n">12/12</div><div class="l">Tests pytest verts</div></div>
+    <div class="kpi"><div class="n">32/35</div><div class="l">Elements executes</div></div>
+    <div class="kpi"><div class="n">14/14</div><div class="l">Tests pytest verts</div></div>
     <div class="kpi"><div class="n">141</div><div class="l">Repos GitHub classes A-J</div></div>
-    <div class="kpi"><div class="n">4</div><div class="l">Templates CAD (volumes 0.0 %)</div></div>
-    <div class="kpi"><div class="n">066b8fe</div><div class="l">Commit Git (arbre propre)</div></div>
+    <div class="kpi"><div class="n">2</div><div class="l">Restants (optionnels)</div></div>
+    <div class="kpi"><div class="n">1</div><div class="l">Bloque (garde-fou AP242)</div></div>
   </div>
 
   <h2>Avancement par phase</h2>
   <div class="phases">
     <div class="ph"><span class="name">0 Sauvegarde &amp; Git</span><div class="bar"><div class="fill" style="width:100%"></div></div><span class="pct">100 %</span></div>
     <div class="ph"><span class="name">1 Environnement</span><div class="bar"><div class="fill" style="width:100%"></div></div><span class="pct">100 %</span></div>
-    <div class="ph"><span class="name">2 Noyau CAD</span><div class="bar"><div class="fill amber" style="width:80%"></div></div><span class="pct">80 %</span></div>
+    <div class="ph"><span class="name">2 Noyau CAD</span><div class="bar"><div class="fill amber" style="width:95%"></div></div><span class="pct">95 %*</span></div>
     <div class="ph"><span class="name">3 Visionneuse 3D</span><div class="bar"><div class="fill" style="width:100%"></div></div><span class="pct">100 %</span></div>
     <div class="ph"><span class="name">4 PLM</span><div class="bar"><div class="fill" style="width:100%"></div></div><span class="pct">100 %</span></div>
     <div class="ph"><span class="name">5 Assemblage</span><div class="bar"><div class="fill" style="width:100%"></div></div><span class="pct">100 %</span></div>
     <div class="ph"><span class="name">6 Automobile (CAN DBC)</span><div class="bar"><div class="fill" style="width:100%"></div></div><span class="pct">100 %</span></div>
     <div class="ph"><span class="name">7 Mise en plan PDF/DXF</span><div class="bar"><div class="fill" style="width:100%"></div></div><span class="pct">100 %</span></div>
-    <div class="ph"><span class="name">8 Simulation FEM</span><div class="bar"><div class="fill amber" style="width:75%"></div></div><span class="pct">75 %</span></div>
-    <div class="ph"><span class="name">9 ECAD (KiCad)</span><div class="bar"><div class="fill amber" style="width:66%"></div></div><span class="pct">66 %</span></div>
+    <div class="ph"><span class="name">8 FEM + CFD OpenFOAM</span><div class="bar"><div class="fill" style="width:100%"></div></div><span class="pct">100 %</span></div>
+    <div class="ph"><span class="name">9 ECAD (KiCad + STEP PCB)</span><div class="bar"><div class="fill" style="width:100%"></div></div><span class="pct">100 %</span></div>
     <div class="ph"><span class="name">10 IA encadree</span><div class="bar"><div class="fill" style="width:100%"></div></div><span class="pct">100 %</span></div>
     <div class="ph"><span class="name">11 Interchange zip</span><div class="bar"><div class="fill" style="width:100%"></div></div><span class="pct">100 %</span></div>
-    <div class="ph"><span class="name">12 Application PC (exe)</span><div class="bar"><div class="fill amber" style="width:66%"></div></div><span class="pct">66 %</span></div>
+    <div class="ph"><span class="name">12 Application PC (exe)</span><div class="bar"><div class="fill" style="width:100%"></div></div><span class="pct">100 %</span></div>
     <div class="ph"><span class="name">13 Tests</span><div class="bar"><div class="fill" style="width:100%"></div></div><span class="pct">100 %</span></div>
     <div class="ph"><span class="name">14 PostgreSQL / MinIO</span><div class="bar"><div class="fill grey" style="width:4%"></div></div><span class="pct">Differe</span></div>
   </div>
+  <p class="src">* Seul point de 2 en ambre : export STEP en AP242 (garde-fou local) ; geometrie AP214IS livreee et compatible CATIA.</p>
 
   <h2>Ce qui est execute (preuves reelles)</h2>
   <div class="cols">
-    <div class="col"><h3><span class="ok">CAO / FEM / ECAD</span></h3><ul>
+    <div class="col"><h3><span class="ok">CAO / FEM / CFD</span></h3><ul>
       <li><span class="ok">OK</span> CAD build123d : plaque, arbre, support, boitier — ecart volume 0.0 %</li>
       <li><span class="ok">OK</span> Exports STEP / STL / GLB / DXF + plans PDF avec cartouche</li>
       <li><span class="ok">OK</span> FEM CalculiX : 812 noeuds, 2272 C3D4, 0.0228 mm, von Mises 65.2 MPa</li>
-      <li><span class="ok">OK</span> ECAD : .kicad_pcb parse (empreintes, outline, epaisseur) + BOM auto</li>
-      <li><span class="ok">OK</span> Assemblage eclate, interferences, BOM automatique</li>
+      <li><span class="ok">OK</span> CFD OpenFOAM : cavity icoFoam via API (t=0.1 s, v=1.0 m/s) + cas zip + resultat</li>
+      <li><span class="ok">OK</span> ECAD : .kicad_pcb parse + BOM auto + export STEP PCB (kicad-cli 10.0.8)</li>
     </ul></div>
     <div class="col"><h3><span class="ok">PLM / SYSTEME</span></h3><ul>
       <li><span class="ok">OK</span> PLM : revisions, audit, FTS5, BOM commune CAO/ECAD</li>
       <li><span class="ok">OK</span> Automobile : exigences, tracabilite, import DBC CAN, zip fournisseur</li>
       <li><span class="ok">OK</span> IA gardee : propose -&gt; validation humaine -&gt; worker isole</li>
-      <li><span class="ok">OK</span> Exe Windows teste en reel (health, page, generation CAD)</li>
-      <li><span class="ok">OK</span> Backup zip SHA-256 verifie + Git commit 066b8fe</li>
+      <li><span class="ok">OK</span> Exe Windows teste en reel (health, page, CAD, ECAD, CFD en degradation)</li>
+      <li><span class="ok">OK</span> Backup zip SHA-256 verifie + Git commit d98e93b</li>
     </ul></div>
   </div>
 
-  <h2>Ce qui reste &amp; ce qui bloque</h2>
+  <h2>Ce qui bloque &amp; ce qui reste</h2>
   <div class="cols">
-    <div class="col"><h3><span class="bad">BLOQUE</span></h3><ul>
-      <li><span class="bad">AP242</span> — format STEP avance : garde-fou local sur OCCT (reste AP214IS, compatible CATIA)</li>
-      <li><span class="bad">KiCad binaire</span> — pas de package ni d'AppImage joignable, installeur = sudo (parseur maison a la place)</li>
+    <div class="col"><h3><span class="bad">BLOQUE (1)</span></h3><ul>
+      <li><span class="bad">AP242</span> — garde-fou local sur l'ecriture OCCT directe ; le writer force AP214IS.</li>
+      <li>Impact : geometrie OK et compatible CATIA, mais pas d'annotations PMI ni de structure d'assemblage avancee si un client exige AP242.</li>
     </ul></div>
-    <div class="col"><h3><span class="warn">RESTE (non bloquant)</span></h3><ul>
-      <li><span class="warn">CFD OpenFOAM</span> — 16 Go RAM, seulement si besoin fluide reel</li>
-      <li><span class="warn">Phase 14</span> — PostgreSQL/MinIO seulement si multi-utilisateurs (solo aujourd'hui)</li>
-      <li><span class="warn">Snapshots formels</span> — le backup date fait deja office de version</li>
+    <div class="col"><h3><span class="warn">RESTE (2, optionnel)</span></h3><ul>
+      <li><span class="warn">Snapshots formels</span> — le backup date fait deja office de version.</li>
+      <li><span class="warn">Phase 14 PostgreSQL/MinIO</span> — seulement si usage multi-poste (solo aujourd'hui).</li>
     </ul></div>
   </div>
 
-  <div class="foot"><strong>Actions restantes (Ilyas) :</strong> 1) copier backups/backup_20261208_155338.zip hors du PC (regle 3-2-1). 2) Usage quotidien : raccourci Bureau « Projet CAO - Demarrer » ou dist/ProjetCAO/ProjetCAO.exe.</div>
-  <p class="src">Sources verifiees le 2026-12-08 : ROADMAP_PHASES_ROBUSTE.txt · master.db (141 repos, schema v2) · pytest 12/12 · backups verifie SHA-256 6b88f4a7... · Excel detaille : SUIVI_PROJET_CAO.xlsx</p>
+  <div class="foot"><strong>Actions restantes :</strong> 1) copier backups/&lt;latest&gt;.zip hors du PC (regle 3-2-1). 2) Fermer Excel puis remplacer le suivi par SUIVI_PROJET_CAO_2026-12-08.xlsx. 3) Usage quotidien : raccourci Bureau « Projet CAO - Demarrer » ou dist/ProjetCAO/ProjetCAO.exe.</div>
+  <p class="src">Sources verifiees le 2026-12-08 : ROADMAP_PHASES_ROBUSTE.txt · SUIVI_PROJET_CAO_2026-12-08.xlsx · master.db (141 repos, schema v2) · pytest 14/14 · backups verifies SHA-256 · commit d98e93b</p>
 </body>
 </html>
