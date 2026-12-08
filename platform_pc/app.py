@@ -1548,7 +1548,8 @@ def find_kicad_cli():
     home = Path.home()
     for ver in ("10.0", "9.0", "8.0"):
         cands += [Path(f"C:/Program Files/KiCad/{ver}/bin/kicad-cli.exe"),
-                  home / "AppData" / "Local" / "Programs" / "KiCad" / ver / "bin" / "kicad-cli.exe"]
+                  home / "AppData" / "Local" / "Programs" / "KiCad" / ver / "bin" / "kicad-cli.exe",
+                  Path("C:/KiCad/bin/kicad-cli.exe")]
     which = shutil.which("kicad-cli") or shutil.which("kicad-cli.exe")
     if which:
         cands.append(Path(which))
