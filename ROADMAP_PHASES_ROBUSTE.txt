@@ -95,9 +95,13 @@ PHASE 9 - ELECTRONIQUE (ECAD)
 [x] 9.1 Import KiCad reel : parseur S-expression .kicad_pcb (empreintes avec references,
       contour Edge.Cuts -> bbox, epaisseur) + BOM synthetisee depuis les empreintes ;
       .kicad_sch : comptage des symboles. Test pytest vert sur fichier KiCad synthetique.
-[~] 9.2 kicadStepUp/KiCad binaire : indisponible sur cette machine (aucun package
-      conda-forge "kicad", pas d'AppImage officiel joignable, installateur = sudo).
-      Le parseur livre l'essentiel (positions + outline) sans KiCad.
+[~] 9.2 kicad-cli (export STEP PCB) : installeur KiCad 10.0.8 telecharge (969 Mo,
+      Downloads) mais l'installation silencieuse est bloquee par l'elevation UAC
+      (elevation interactive = limite notee pour cette machine). Cote code, la
+      detection (PATH / C:\KiCad / Program Files) et l'export STEP PCB sont cables
+      dans l'endpoint d'import (find_kicad_cli + export_pcb_step). Une fois KiCad
+      installe par l'utilisateur, l'import .kicad_pcb cree automatiquement le
+      document PCB_STEP. Contournement actuel : parseur S-expression + BOM.
 
 PHASE 10 - IA ENCADREE
 [x] 10.1 IA propose (template+params presents a l'humain), n'execute rien automatiquement.

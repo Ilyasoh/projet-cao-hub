@@ -79,7 +79,8 @@ MISE A JOUR CFD/ECAD STEP/EXE (2026-12-08, suite) — termine :
   tools/cfd_run.py ; cavity icoFoam via API : job termine, 8x8 t=0.05 s (v>0.5),
   10x10 t=0.1 s (v=1.0), cas zippe + JSON resultat en documents, degradation 202
   si binaires absents. Tests pytest : 14/14 verts.
-- ECAD reel : import .kicad_pcb parse + BOM auto ; export STEP PCB via kicad-cli
-  (KiCad 10.0.8 installe en C:\KiCad) si disponible, sinon import S-expression seul.
+- ECAD reel : import .kicad_pcb parse (empreintes, bbox Edge.Cuts, epaisseur) + BOM auto ;
+  detection/export kicad-cli (KiCad 10.0.8) cables, installeur pret (969 Mo) mais
+  installation bloquee par UAC (elevation interactive) -> action Ilyas.
 - Exe Windows : dist/ProjetCAO/ProjetCAO.exe reconstruit avec workers CAD/FEM/CFD bundle.
 - Restes honnetes : STEP AP242 (garde-fou local ; AP214IS neutre conserve).
