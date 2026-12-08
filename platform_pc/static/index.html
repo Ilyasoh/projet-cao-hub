@@ -51,14 +51,19 @@
     <button data-m="Simulation FEM/CFD">🌡 Simulation FEM/CFD</button>
     <button data-m="BOM / PLM">📋 BOM / PLM</button>
     <button data-m="Assistant IA">🤖 Assistant IA</button>
-    <p class="muted">Socle etape 1 : interface + base de donnees.<br>Le noyau CAD arrive a l'etape 2.</p>
+    <p class="muted">Plateforme v2 : noyau CAD reel (build123d/OCCT), worker isole, PLM, IA gardee.<br>100% local, hors-ligne.</p>
   </nav>
 
   <main>
     <div id="viewport">
-      <canvas id="canvas" width="900" height="340"></canvas>
       <div id="moduleLabel">Visionneuse 3D</div>
-      <div id="stepNote">Cube de demonstration — la visionneuse STEP arrive a l'etape 2 (noyau OCCT/FreeCAD).</div>
+      <div id="stepNote">Three.js local (hors-ligne) — glTF genere par le noyau CAD, grille en mm.</div>
+    </div>
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:6px; font-size:12px;">
+      <button id="loadGlbBtn">Charger le modele GLB</button>
+      <button id="measureBtn">Mesurer (2 points)</button>
+      <label>Coupe Z : <input id="clipRange" type="range" min="-100" max="100" step="1" value="100" style="width:130px;"> <span id="clipVal">100 mm</span></label>
+      <span id="viewerInfo" class="muted">Visionneuse prete.</span>
     </div>
 
     <section class="repos">
@@ -106,25 +111,6 @@
 
 <script>
 const $ = id => document.getElementById(id);
-
-// --- Dessin cube demo dans la viewport ---
-function drawCube(){
-  const c = $('canvas'), x = c.getContext('2d');
-  const W=c.width, H=c.height;
-  x.clearRect(0,0,W,H);
-  x.strokeStyle='#232a35'; x.lineWidth=1;
-  for(let i=0;i<W;i+=32){ x.beginPath(); x.moveTo(i,0); x.lineTo(i,H); x.stroke(); }
-  for(let j=0;j<H;j+=32){ x.beginPath(); x.moveTo(0,j); x.lineTo(W,j); x.stroke(); }
-  const cx=W/2, cy=H/2+10, s=80, d=46;
-  const pts=[[cx-s,cy-s],[cx+s,cy-s],[cx+s,cy+s],[cx-s,cy+s]].map(p=>[p[0]+d,p[1]-d]);
-  const base=[[cx-s,cy-s],[cx+s,cy-s],[cx+s,cy+s],[cx-s,cy+s]];
-  x.lineWidth=2;
-  function edge(a,b,color){ x.strokeStyle=color; x.beginPath(); x.moveTo(a[0],a[1]); x.lineTo(b[0],b[1]); x.stroke(); }
-  for(let i=0;i<4;i++){ edge(base[i], base[(i+1)%4], '#7db8e8'); edge(pts[i], pts[(i+1)%4], '#7db8e8'); edge(base[i], pts[i], '#4a6a8a'); }
-  x.fillStyle='#8a94a6'; x.font='13px Segoe UI';
-  x.fillText('Etape 2 : vraie piece STEP/3D ici', cx-s, cy+s+28);
-}
-drawCube();
 
 // --- Modules CATIA ---
 document.querySelectorAll('#modules button[data-m]').forEach(b=>{
@@ -209,5 +195,9 @@ $('uploadForm').addEventListener('submit', async e=>{
 (async ()=>{ try{ await loadStats(); await loadCategories(); await loadRepos(); await loadProjects(); }
   catch(e){ $('stats').textContent = 'Erreur de connexion au serveur local: '+e.message; } })();
 </script>
+<script type="importmap">
+{"imports":{"three":"/static/vendor/three.module.js","three/addons/":"/static/vendor/addons/"}}
+</script>
+<script type="module" src="/static/viewer.js"></script>
 </body>
 </html>

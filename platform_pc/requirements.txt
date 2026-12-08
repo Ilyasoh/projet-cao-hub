@@ -1,3 +1,9 @@
-fastapi
-uvicorn[standard]
-python-multipart
+# Dependances figees (Phase 1.1) - versions validees sur la machine le 2026-12-08
+# Serveur web + tests + noyau CAD + mise en plan PDF
+fastapi==0.165.2
+uvicorn[standard]==0.56.0
+python-multipart==0.0.34
+httpx==0.29.0
+pytest==9.2.0
+build123d==0.14.0
+reportlab==5.1.3

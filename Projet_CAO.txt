@@ -57,3 +57,19 @@ Dossier: platform_pc/
 Base etendue: tables projects, parts, documents. Projet initial: "Plateforme CAO type CATIA"
 Teste reelement: health/stats/categories/repos/projets/pieces/upload OK (tests nettoyes).
 ETAPE 2: noyau CAD reel (build123d/OCCT ou FreeCAD), piece parametrique STEP affichee en 3D.
+
+PLATEFORME v2 — TOUTES PHASES EXECUTEES (2026-12-08 soir)
+Detail phase par phase: ROADMAP_PHASES_ROBUSTE.txt
+- Noyau CAD build123d 0.14 confirme: plaque/support/arbre/boitier, exports STEP/STL/GLB/DXF, volumes exacts
+- Visionneuse Three.js locale (hors-ligne): mesure, coupe Z, grille mm
+- PLM: revisions brouillon/valide/publie, BOM CSV, audit, recherche FTS5
+- Assemblage: placement, eclate, interferences, BOM auto
+- Mise en plan PDF A4 avec cartouche + DXF de projection
+- IA gardee: propose -> validation humaine -> generation worker isole
+- Automobile: exigences/traçabilite, import DBC CAN, zip fournisseur
+- Tests: 10 tests pytest verts (platform_pc/tests/)
+- Lanceur Windows teste sur le vrai Python Windows + raccourci Bureau
+- Piece demo: plaque_demo_80x40 (STEP/STL/GLB/DXF/PDF dans storage/projects/1/)
+RESTE BLOQUE (dependances externes, degrade proprement): FEM CalculiX/gmsh et CDF
+OpenFOAM (pas de sudo), KiCad/kicadStepUp (non installe), STEP AP242 (build123d force AP214IS),
+packaging .exe (code pret "frozen", exe non build).

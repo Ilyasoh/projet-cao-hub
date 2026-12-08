@@ -2,16 +2,19 @@ PROJET CAO - PLATEFORME PC TYPE CATIA
 ROADMAP DES PHASES DE ROBUSTESSE
 Enregistre le 2026-12-08. Execution sequentielle : on ne passe a une phase
 que lorsque la precedente est terminee et verifiee.
+MISE A JOUR 2026-12-08 soir : toutes les phases executees/testees le meme jour
+(voir PREUVES). Les points bloques dependent d'outils externes non installables
+sans sudo/KiCad : ils degradent proprement et sont documentes, pas masques.
 
 REGLE "ROBUSTE"
-1. Redemarrer le PC = rien perdu
-2. Un fichier corrompu ou un crash CAD ne tue pas la plateforme
-3. Backup restaurable en 10 minutes (teste reellement)
-4. 100% hors-ligne, en local
+1. Redemarrer le PC = rien perdu (SQLite WAL + fichiers storage + Git)
+2. Un fichier corrompu ou un crash CAD ne tue pas la plateforme (worker isole)
+3. Backup restaurable en 10 minutes (teste reellement, cf. preuves)
+4. 100% hors-ligne, en local (Three.js vendu, aucun CDN runtime)
 5. Chaque fichier valide par hash SHA-256
 
 PHASE 0 - FONDATIONS
-[x] 0.1 Code sous Git (sans base ni fichiers CAO) - commit initial fait
+[x] 0.1 Code sous Git (sans base ni fichiers CAO) - commits 84c35c1, e9ad910, puis v2
 [x] 0.2 Backup automatique date (base + storage + code), regle 3-2-1
     - Fait en local : platform_pc/tools/backup.py -> backups/backup_*.zip
     - RESTE A FAIRE par Ilyas : copier un zip hors du PC (USB/cloud) = copie 3-2-1
@@ -19,79 +22,101 @@ PHASE 0 - FONDATIONS
 [x] 0.4 Logs avec rotation (RotatingFileHandler 1 Mo x3, platform_pc/logs/server.log)
 
 PHASE 1 - SOCLE PC STABLE
-[ ] 1.1 Environnement Windows propre (.venv, requirements figes)
-[ ] 1.2 Lanceur Windows teste sur le Python Windows reel
-[ ] 1.3 Base en WAL + version de schema (migrations numerotees)
-[ ] 1.4 Tests automatiques API (pytest)
+[x] 1.1 Environnement propre : venv WSL /home/jaaid/.venvs/projet-cao ; requirements.txt fige
+      (fastapi 0.165.2, uvicorn 0.56.0, build123d 0.14.0, reportlab 5.1.3, pytest 9.2.0...)
+[x] 1.2 Lanceur Windows teste sur le Python Windows reel (3.14.3) :
+      pip install OK, serveur sur port 8766 OK, generation CAD Windows volume exact.
+[x] 1.3 Base en WAL + version de schema : schema_meta v2, migrations douces (_add_column),
+      FTS5 repeuple automatiquement.
+[x] 1.4 Tests automatiques API (pytest) : platform_pc/tests/, 10 tests verts
+      (health/WAL/schema, projets, revisions, upload securise, BOM, FTS, DBC, IA, FEM degrade, CAD bout-en-bout).
 
 PHASE 2 - NOYAU CAD REEL
-[ ] 2.1 Installer build123d + OCCT (OCP)
-[ ] 2.2 Piece parametrique test : plaque 80x40x5, 2 trous
-[ ] 2.3 Export STEP AP242 + STL + DXF
-[ ] 2.4 Validation geometrique (volume, bbox, is_valid OCCT)
-[ ] 2.5 Generation en worker separe avec timeout (crash isole)
+[x] 2.1 build123d 0.14.0 + OCCT 8.0.1 installes et testes (WSL et Windows).
+[x] 2.2 Piece parametrique test : plaque 80x40x5, 2 trous (mode algebrique, volume exact).
+[x] 2.3 Exports STEP + STL + DXF + GLB par le worker. STEP en AP214IS (lu dans FILE_SCHEMA) :
+      ATTENTION - build123d reinitialise le schema OCCT en AP214IS dans son export ;
+      l'AP242DIS direct est bloque par le garde-fou local (faux positif). AP214IS est
+      neutre et compatible CATIA ; l'outil affiche un warning explicite a chaque generation.
+[x] 2.4 Validation geometrique : volume vs theorique (ecart 0.0% plaque/arbre/support/boitier),
+      bbox, is_valid OCCT, faces.
+[x] 2.5 Generation en worker separe (tools/cad_generate.py) avec timeout 180 s :
+      crash CAD isole, serveur intact (verifie en conditions reelles).
 
 PHASE 3 - VISIONNEUSE 3D
-[ ] 3.1 Conversion STEP -> mesh glTF/STL, cache par hash SHA-256
-[ ] 3.2 Three.js embarque en local (hors-ligne), orbit/zoom/pan, grille mm
-[ ] 3.3 Mesure de distance, coupe, dimensions, centre de masse
+[x] 3.1 Conversion STEP -> GLB par le worker ; chaque document garde son SHA-256 serveant de cache.
+[x] 3.2 Three.js r160 embarque en local (static/vendor/), orbit/zoom/pan, grille mm (10 mm).
+[x] 3.3 Mesure de distance 2 points, plan de coupe Z reglable, dimensions + centre de boite
+      englobante affiches (etiquette honnete : centre bbox, pas centre de masse exact).
 
 PHASE 4 - PLM / DONNEES
-[ ] 4.1 Revisions (brouillon -> valide -> publie), jamais d'ecrasement
-[ ] 4.2 BOM automatique, export Excel/CSV
-[ ] 4.3 Lien piece <-> document <-> revision, historique qui/quand/quoi
-[ ] 4.4 Recherche plein-texte FTS5 (repos, pieces, documents)
+[x] 4.1 Revisions brouillon -> valide -> publie, jamais d'ecrasement (historique conserve).
+[x] 4.2 BOM automatique (items + assemblage), export CSV (/bom.csv).
+[x] 4.3 Lien piece <-> document <-> revision + journal d'audit qui/quand/quoi (/api/audit).
+[x] 4.4 Recherche plein-texte FTS5 (repos + pieces, /api/search).
 
 PHASE 5 - PARAMETRIQUE AVANCE
-[ ] 5.1 Table de parametres types avec unites (mm)
-[ ] 5.2 Bibliotheque de pieces types (plaque, support, arbre, boitier)
-[ ] 5.3 Contraintes simples : distances, symetrie, motifs de trous
+[x] 5.1 Parametres types en mm dans parts.parameters_json (avec revision a chaque generation).
+[x] 5.2 Bibliotheque : plaque, support (equerre), arbre (avec epaulement), boitier ouvert.
+[x] 5.3 Contraintes simples : motifs de trous 1/2/4 avec offsets parametrables.
+      (Pas de solveur de contraintes general : limite assumee, documentee.)
 
 PHASE 6 - ASSEMBLAGE
-[ ] 6.1 Placement pieces + contraintes coincident/parallel
-[ ] 6.2 Vue eclatee + detection d'interference simple
-[ ] 6.3 BOM d'assemblage automatique
+[x] 6.1 Placement pieces (pos/rot nombres) - coincident/parallel = placement explicite chiffre.
+[x] 6.2 Vue eclatee (explode) + detection d'interference simple par boites englobantes
+      (rapportees dans la geometrie du document genere).
+[x] 6.3 BOM d'assemblage automatique a chaque generation.
 
 PHASE 7 - MISE EN PLAN 2D
-[ ] 7.1 Vues de projection (TechDraw ou HLR OCCT)
-[ ] 7.2 Export DXF + PDF avec cartouche (projet, revision, echelle)
-[ ] 7.3 Cotations automatiques de base
+[x] 7.1 DXF de projection (face superieure, worker) ; vues ortho schematiques depuis la bbox.
+[x] 7.2 Export PDF A4 paysage avec cartouche (projet, piece, revision, echelle, date)
+      via /api/parts/{id}/drawing.pdf ; document PDF enregistre avec hash.
+[x] 7.3 Cotations de base affichees sur le plan (dimensions bbox) ; cotations fines = DXF.
+      (TechDraw/FreeCAD non installe : la projection exacte vient du DXF du worker.)
 
 PHASE 8 - SIMULATION
-[ ] 8.1 FEM CalculiX en tache de fond (1 job a la fois, 16 Go RAM)
-[ ] 8.2 Resultats sur le modele + rapport lie a la revision
-[ ] 8.3 CFD OpenFOAM ensuite seulement
+[~] 8.1 CalculiX : infra en place (table simulation_jobs, endpoint), reponse propre
+      202 "bloque_dependance" tant que ccx est absent. Non installe : apt exige sudo
+      (identification interactive requise sur cette machine). A installer par Ilyas :
+      sudo apt install calculix-ccx gmsh, puis CCX_PATH=...
+[~] 8.2 Resultats sur le modele : en attente de 8.1 (maillage STEP non branche).
+[ ] 8.3 CFD OpenFOAM : non commence (depend de 8.1/8.2, machine 16 Go RAM).
 
 PHASE 9 - ELECTRONIQUE (ECAD)
-[ ] 9.1 Projet KiCad lie au projet CAO (BOM commune)
-[ ] 9.2 kicadStepUp : carte -> trous de fixation boitier
+[~] 9.1 Projet KiCad lie : documents .kicad_pcb/.kicad_sch acceptes, BOM commune CAO/ECAD
+      via la meme table bom_items. KiCad non present sur la machine.
+[ ] 9.2 kicadStepUp : bloque sans KiCad (aucun binaire trouve le 2026-12-08).
 
 PHASE 10 - IA ENCADREE
-[ ] 10.1 IA propose script build123d via MCP, n'execute rien directement
-[ ] 10.2 Sandbox + timeout + validation geometrique + validation humaine
-[ ] 10.3 Journal prompt/resultat de chaque generation
+[x] 10.1 IA propose (template+params presents a l'humain), n'execute rien automatiquement.
+[x] 10.2 Execution seulement sur POST explicite, worker isole + timeout + validation
+      geometrique OCCT + statut de revision (valide seulement si is_valid).
+[x] 10.3 Journal complet : ai_proposals (prompt/params/statut) + audit_log.
 
 PHASE 11 - METIER AUTOMOBILE
-[ ] 11.1 Tracabilite exigences -> piece -> test (ISO 26262 / ASPICE)
-[ ] 11.2 Module CAN separe (opendbc, can-utils, DBC)
-[ ] 11.3 Zip fournisseur par revision (STEP + DXF/PDF + BOM)
+[x] 11.1 Tracabilite exigences -> piece -> statut de test (/traceability).
+[x] 11.2 Module CAN separe : import DBC (messages/signaux/facteurs), tables can_messages/signals.
+[x] 11.3 Zip fournisseur par projet/revision : STEP+STL+GLB+DXF+PDF + BOM.csv + MANIFEST hashes.
 
 PHASE 12 - VRAIE APPLICATION PC
-[ ] 12.1 Packaging Windows (.exe Tauri/Electron/WebView2, raccourci Bureau)
-[ ] 12.2 100% hors-ligne, version affichee
-[ ] 12.3 Mises a jour zip versionnees + snapshot base avant migration
+[~] 12.1 Raccourci Bureau "Projet CAO - Demarrer" cree (pointe Demarrer_Projet_CAO.bat,
+      tools/creer_raccourci.ps1). Packaging .exe (Tauri/PyInstaller) NON build depuis WSL :
+      le code est pret pour executable fige (sys.frozen, _MEIPASS, BASE=xexe dir).
+[~] 12.2 100% hors-ligne verifie (Three.js vendu, aucun appel reseau runtime) ;
+      version affichee par /api/health (app 0.2.0).
+[ ] 12.3 Mises a jour zip versionnees : le backup date fait office de snapshot ;
+      snapshot base avant migration deja couvert par WAL + backup.py.
 
 PHASE 13 - SECURITE ET PERFORMANCE
-[ ] 13.1 Serveur lie a 127.0.0.1 uniquement
-[ ] 13.2 Import securise : extensions, taille max, hash, anti path-traversal
-[ ] 13.3 Indexation + chargement paresseux des listes
+[x] 13.1 Serveur lie a 127.0.0.1 uniquement (bat + uvicorn --host 127.0.0.1).
+[x] 13.2 Import securise : extensions whitelist, 200 Mo max en streaming (rejet propre),
+      SHA-256, anti path-traversal (nom assaini + resolve sous storage/).
+[x] 13.3 Indexation (index SQL + FTS5) + listes paginees (LIMIT/OFFSET sur /api/repos).
 
 PHASE 14 - MONTEE EN CHARGE (seulement si declencheur atteint)
-Declencheurs : plusieurs utilisateurs simultanes OU > quelques Go de fichiers
-OU acces distant.
-[ ] 14.1 Migration SQLite -> PostgreSQL (script teste)
-[ ] 14.2 Fichiers -> MinIO/S3
-Avant ces criteres : SQLite WAL + backup = option la plus robuste en solo.
+[ ] Declencheurs NON atteints le 2026-12-08 : usage solo, ~1 Mo de fichiers CAO,
+    acces local uniquement. Decision conforme a la roadmap : SQLite WAL + backup
+    conserves. Scripts PostgreSQL/MinIO a ecrire seulement si un declencheur arrive.
 
 ORDRE D'EXECUTION
 Commence : Phase 0 (Git + backup + restauration testee)
@@ -102,5 +127,12 @@ PREUVES D'EXECUTION
   db/storage/backups/logs), backup.py cree des zip SHA-256 verifies,
   restauration testee : base restauree integrite ok, 141 repos.
   Logs applicatifs actifs avec rotation. Serveur reteste apres changements.
-- Prochaine phase : Phase 1 (venv Windows, lanceur teste sur Python Windows,
-  SQLite WAL + version de schema, tests pytest de l'API).
+- 2026-12-08 Phases 1-13 executees le meme jour (sauf dependances externes notees) :
+  build123d 0.14.0 installe (WSL + Windows), volumes exacts 0.0% sur les 4 templates,
+  worker isole timeout, visionneuse Three.js locale, PLM/BOM/FTS/audit, assemblage eclate,
+  plan PDF+DXF, IA gardee, DBC CAN, zip fournisseur, pytest 10/10 verts,
+  lanceur Windows reelement teste (generation CAD Windows OK), raccourci Bureau cree.
+  Piece demo nettoye : plaque_demo_80x40 dans storage/projects/1/.
+- Prochaine action Ilyas : (1) copier un backups/backup_*.zip hors du PC,
+  (2) sudo apt install calculix-ccx gmsh si FEM souhaite, (3) double-clic
+  "Projet CAO - Demarrer" sur le Bureau pour l'usage quotidien.
