@@ -1,0 +1,59 @@
+PROJET CAO
+Platforme style CATIA - tout en un seul endroit
+Cree le 2026-12-08
+
+OBJECTIF
+Une seule plateforme pour:
+- CAO 3D parametrique
+- Dessin 2D technique
+- Assemblage
+- Simulation FEM / CFD
+- BOM / gestion de versions (PLM)
+- IA text-to-CAD
+
+BASES GITHUB (deja cherchees)
+- FreeCAD, OpenSCAD, LibreCAD, SolveSpace, QCAD
+- CadQuery, build123d, OCCT / pythonocc-core
+- text-to-CAD, FreeCAD-MCP, KiCad-MCP
+Liste complete (WSL):
+\\wsl.localhost\Ubuntu\home\jaaid\.hermes\cache\scratch\gh-eng-cao\engineering-and-CAO-github.md
+
+PLAN PAR ETAPES
+1. Visionneuse STEP dans le navigateur
+2. Pieces parametriques en Python (build123d / CadQuery)
+3. Projets + versions + BOM
+4. Assemblage + dessin technique DXF/PDF
+5. Simulation FEM calcul
+6. Assistant IA dans la plateforme
+
+NOTE
+Pour l'instant: un seul fichier ajoute au Desktop.
+Rien d'autre n'a ete deplace ou modifie.
+
+BASE DE DONNEES MASTER (creee le 2026-12-08)
+- master.db : base SQLite structuree, 141 repos importes
+  Tables: categories (A-J), repos, repo_topics
+  Vues: v_repo_categories, v_category_counts
+- repos_master.csv : meme contenu, tri categorie puis stars
+Repartition:
+A CAO 3D et noyaux: 24
+B CAO Python/scriptee: 20
+C CAO 2D/DAO: 3
+D IA Text-to-CAD/MCP: 25
+E ECAD/Electronique: 11
+F Automobile/CAN/ECU: 14
+G Robotique/Meca/Impression 3D: 19
+H Listes/Ressources: 13
+I Visionneuses/Conversion: 5
+J Autres/Hors sujet: 7
+Total: 141
+
+PLATEFORME PC TYPE CATIA - ETAPE 1 (socle, 2026-12-08)
+Dossier: platform_pc/
+- app.py (FastAPI + SQLite master.db)
+- static/index.html (interface modules CATIA: 3D, Esquisse, Piece, Assemblage, Plan, Simulation, BOM, IA)
+- Demarrer_Projet_CAO.bat (Windows: installe dependances + demarre http://127.0.0.1:8765)
+- README_PC.txt (mode d'emploi)
+Base etendue: tables projects, parts, documents. Projet initial: "Plateforme CAO type CATIA"
+Teste reelement: health/stats/categories/repos/projets/pieces/upload OK (tests nettoyes).
+ETAPE 2: noyau CAD reel (build123d/OCCT ou FreeCAD), piece parametrique STEP affichee en 3D.

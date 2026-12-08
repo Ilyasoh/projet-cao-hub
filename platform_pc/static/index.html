@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Projet CAO — Plateforme PC type CATIA</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Segoe UI, Arial, sans-serif; background:#15181d; color:#e8ecf1; }
+  header { background:#1f4e79; padding:10px 16px; display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:17px; margin:0; letter-spacing:.5px; }
+  header .stats { font-size:12px; opacity:.9; }
+  .layout { display:grid; grid-template-columns:190px 1fr 300px; min-height:calc(100vh - 96px); }
+  nav { background:#1b1f26; padding:10px; border-right:1px solid #333; }
+  nav button { display:block; width:100%; text-align:left; margin:4px 0; padding:9px 10px; background:#262c36; color:#e8ecf1; border:1px solid #3a4353; border-radius:6px; cursor:pointer; font-size:13px; }
+  nav button.active { background:#1f6fb2; border-color:#6db3e8; }
+  main { padding:12px; }
+  #viewport { background:#0d1015; border:1px solid #333; border-radius:8px; height:340px; position:relative; }
+  #viewport canvas { width:100%; height:100%; display:block; }
+  #moduleLabel { position:absolute; left:12px; top:10px; font-size:13px; color:#9fc7e8; }
+  #stepNote { position:absolute; left:12px; bottom:10px; font-size:12px; color:#8a94a6; }
+  aside { background:#1b1f26; padding:12px; border-left:1px solid #333; font-size:13px; }
+  aside h2 { font-size:14px; margin:4px 0 8px; }
+  aside input, aside select, aside textarea { width:100%; margin:4px 0 8px; padding:7px; background:#0d1015; color:#e8ecf1; border:1px solid #3a4353; border-radius:6px; }
+  aside button { padding:8px 12px; background:#1f6fb2; color:white; border:0; border-radius:6px; cursor:pointer; }
+  .repos { margin-top:12px; background:#1b1f26; border:1px solid #333; border-radius:8px; padding:12px; }
+  .repos h2 { font-size:14px; margin:0 0 8px; }
+  .filters { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
+  .filters input, .filters select { padding:7px; background:#0d1015; color:#e8ecf1; border:1px solid #3a4353; border-radius:6px; }
+  table { width:100%; border-collapse:collapse; font-size:12px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid #2b323d; vertical-align:top; }
+  th { color:#9fc7e8; }
+  a { color:#7db8e8; }
+  .muted { color:#8a94a6; font-size:12px; }
+  ul { margin:4px 0 10px 16px; padding:0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>PROJET CAO — PLATEFORME PC TYPE CATIA</h1>
+  <span class="stats" id="stats">Chargement…</span>
+</header>
+
+<div class="layout">
+  <nav id="modules">
+    <button data-m="Visionneuse 3D" class="active">👁 Visionneuse 3D</button>
+    <button data-m="Esquisse">✏ Esquisse</button>
+    <button data-m="Piece 3D parametrique">⬛ Piece 3D parametrique</button>
+    <button data-m="Assemblage">🧩 Assemblage</button>
+    <button data-m="Mise en plan 2D">📐 Mise en plan 2D</button>
+    <button data-m="Simulation FEM/CFD">🌡 Simulation FEM/CFD</button>
+    <button data-m="BOM / PLM">📋 BOM / PLM</button>
+    <button data-m="Assistant IA">🤖 Assistant IA</button>
+    <p class="muted">Socle etape 1 : interface + base de donnees.<br>Le noyau CAD arrive a l'etape 2.</p>
+  </nav>
+
+  <main>
+    <div id="viewport">
+      <canvas id="canvas" width="900" height="340"></canvas>
+      <div id="moduleLabel">Visionneuse 3D</div>
+      <div id="stepNote">Cube de demonstration — la visionneuse STEP arrive a l'etape 2 (noyau OCCT/FreeCAD).</div>
+    </div>
+
+    <section class="repos">
+      <h2>Bibliotheque de repos — master.db (141 repos)</h2>
+      <div class="filters">
+        <input id="search" type="search" placeholder="Rechercher un repo…" size="32">
+        <select id="catFilter"><option value="">Toutes categories</option></select>
+        <button id="refreshRepos">Actualiser</button>
+      </div>
+      <div style="max-height:320px; overflow:auto;">
+        <table>
+          <thead><tr><th>Cat</th><th>Repo</th><th>Stars</th><th>Langage</th><th>Description</th></tr></thead>
+          <tbody id="repoRows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <aside>
+    <h2>Projets</h2>
+    <ul id="projectList"></ul>
+    <input id="newProject" placeholder="Nom du nouveau projet">
+    <button id="createProject">Creer le projet</button>
+
+    <h2 style="margin-top:18px;">Piece parametrique</h2>
+    <select id="projectSelect"></select>
+    <input id="newPart" placeholder="Nom de la piece (ex: support_moteur)">
+    <button id="createPart">Ajouter la piece</button>
+    <ul id="partList"></ul>
+
+    <h2 style="margin-top:18px;">Importer un fichier CAO</h2>
+    <form id="uploadForm">
+      <input type="file" id="uploadFile" required>
+      <select id="uploadKind">
+        <option value="STEP">STEP</option><option value="STL">STL</option>
+        <option value="DXF">DXF</option><option value="FCSTD">FCStd</option>
+        <option value="PDF">PDF</option><option value="AUTRE">Autre</option>
+      </select>
+      <button type="submit">Importer dans le projet selectionne</button>
+    </form>
+    <ul id="docList"></ul>
+    <p class="muted" id="asideMsg"></p>
+  </aside>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+// --- Dessin cube demo dans la viewport ---
+function drawCube(){
+  const c = $('canvas'), x = c.getContext('2d');
+  const W=c.width, H=c.height;
+  x.clearRect(0,0,W,H);
+  x.strokeStyle='#232a35'; x.lineWidth=1;
+  for(let i=0;i<W;i+=32){ x.beginPath(); x.moveTo(i,0); x.lineTo(i,H); x.stroke(); }
+  for(let j=0;j<H;j+=32){ x.beginPath(); x.moveTo(0,j); x.lineTo(W,j); x.stroke(); }
+  const cx=W/2, cy=H/2+10, s=80, d=46;
+  const pts=[[cx-s,cy-s],[cx+s,cy-s],[cx+s,cy+s],[cx-s,cy+s]].map(p=>[p[0]+d,p[1]-d]);
+  const base=[[cx-s,cy-s],[cx+s,cy-s],[cx+s,cy+s],[cx-s,cy+s]];
+  x.lineWidth=2;
+  function edge(a,b,color){ x.strokeStyle=color; x.beginPath(); x.moveTo(a[0],a[1]); x.lineTo(b[0],b[1]); x.stroke(); }
+  for(let i=0;i<4;i++){ edge(base[i], base[(i+1)%4], '#7db8e8'); edge(pts[i], pts[(i+1)%4], '#7db8e8'); edge(base[i], pts[i], '#4a6a8a'); }
+  x.fillStyle='#8a94a6'; x.font='13px Segoe UI';
+  x.fillText('Etape 2 : vraie piece STEP/3D ici', cx-s, cy+s+28);
+}
+drawCube();
+
+// --- Modules CATIA ---
+document.querySelectorAll('#modules button[data-m]').forEach(b=>{
+  b.addEventListener('click', ()=>{
+    document.querySelectorAll('#modules button').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    $('moduleLabel').textContent = b.dataset.m;
+  });
+});
+
+// --- API ---
+async function getJSON(url){ const r=await fetch(url); if(!r.ok) throw new Error(url+' -> '+r.status); return r.json(); }
+
+async function loadStats(){
+  const s = await getJSON('/api/stats');
+  $('stats').textContent = s.repos+' repos | '+s.categories+' categories | '+s.total_stars+' stars | '+s.projects+' projet(s) | '+s.parts+' piece(s) | '+s.documents+' fichier(s)';
+}
+
+async function loadCategories(){
+  const cats = await getJSON('/api/categories');
+  const sel = $('catFilter'); sel.length = 1;
+  cats.forEach(c=>{ const o=document.createElement('option'); o.value=c.code; o.textContent=c.code+' — '+c.name+' ('+c.repo_count+')'; sel.appendChild(o); });
+}
+
+async function loadRepos(){
+  const cat = $('catFilter').value, q = $('search').value.trim();
+  let url = '/api/repos?limit=500';
+  if(cat) url += '&category='+encodeURIComponent(cat);
+  if(q) url += '&search='+encodeURIComponent(q);
+  const rows = await getJSON(url);
+  $('repoRows').innerHTML = rows.map(r=>
+    '<tr><td>'+r.category_code+'</td><td><a href="'+r.html_url+'" target="_blank">'+r.full_name+'</a></td><td>'+r.stars+'</td><td>'+(r.language||'-')+'</td><td>'+((r.description||'').slice(0,110))+'</td></tr>'
+  ).join('') || '<tr><td colspan="5">Aucun repo</td></tr>';
+}
+
+async function loadProjects(){
+  const ps = await getJSON('/api/projects');
+  $('projectList').innerHTML = ps.map(p=>'<li>'+p.name+' <span class="muted">('+p.parts_count+' pieces, '+p.documents_count+' fichiers)</span></li>').join('');
+  const sel = $('projectSelect');
+  sel.innerHTML = ps.map(p=>'<option value="'+p.id+'">'+p.name+'</option>').join('');
+  if(ps.length) loadPartsAndDocs();
+}
+
+async function loadPartsAndDocs(){
+  const id = $('projectSelect').value; if(!id) return;
+  const parts = await getJSON('/api/projects/'+id+'/parts');
+  $('partList').innerHTML = parts.map(p=>'<li>'+p.name+'</li>').join('');
+  const docs = await getJSON('/api/projects/'+id+'/documents');
+  $('docList').innerHTML = docs.map(d=>'<li>'+d.filename+' <span class="muted">('+d.kind+', '+d.size_bytes+' o)</span></li>').join('');
+}
+
+$('catFilter').addEventListener('change', loadRepos);
+$('search').addEventListener('input', loadRepos);
+$('refreshRepos').addEventListener('click', loadRepos);
+$('projectSelect').addEventListener('change', loadPartsAndDocs);
+
+$('createProject').addEventListener('click', async ()=>{
+  const name = $('newProject').value.trim(); if(!name) return;
+  const r = await fetch('/api/projects', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name})});
+  $('asideMsg').textContent = r.ok ? 'Projet cree.' : 'Erreur: '+(await r.text());
+  $('newProject').value=''; loadProjects(); loadStats();
+});
+
+$('createPart').addEventListener('click', async ()=>{
+  const id = $('projectSelect').value, name = $('newPart').value.trim(); if(!id||!name) return;
+  const r = await fetch('/api/projects/'+id+'/parts', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name, parameters:{}})});
+  $('asideMsg').textContent = r.ok ? 'Piece ajoutee a la base.' : 'Erreur: '+(await r.text());
+  $('newPart').value=''; loadPartsAndDocs(); loadStats();
+});
+
+$('uploadForm').addEventListener('submit', async e=>{
+  e.preventDefault();
+  const id = $('projectSelect').value; if(!id) return;
+  const fd = new FormData();
+  fd.append('file', $('uploadFile').files[0]);
+  fd.append('kind', $('uploadKind').value);
+  const r = await fetch('/api/projects/'+id+'/upload', {method:'POST', body: fd});
+  $('asideMsg').textContent = r.ok ? 'Fichier importe dans storage/projects/'+id+' + enregistre dans master.db.' : 'Erreur: '+(await r.text());
+  loadPartsAndDocs(); loadStats();
+});
+
+(async ()=>{ try{ await loadStats(); await loadCategories(); await loadRepos(); await loadProjects(); }
+  catch(e){ $('stats').textContent = 'Erreur de connexion au serveur local: '+e.message; } })();
+</script>
+</body>
+</html>

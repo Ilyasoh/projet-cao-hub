@@ -1,0 +1,12 @@
+# Donnees : jamais dans Git, sauvegardees par tools/backup.py
+*.db
+*.db-wal
+*.db-shm
+repos_master.csv
+storage/
+backups/
+# Environnements et caches
+.venv/
+__pycache__/
+*.pyc
+logs/

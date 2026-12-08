@@ -1,0 +1,96 @@
+PROJET CAO - PLATEFORME PC TYPE CATIA
+ROADMAP DES PHASES DE ROBUSTESSE
+Enregistre le 2026-12-08. Execution sequentielle : on ne passe a une phase
+que lorsque la precedente est terminee et verifiee.
+
+REGLE "ROBUSTE"
+1. Redemarrer le PC = rien perdu
+2. Un fichier corrompu ou un crash CAD ne tue pas la plateforme
+3. Backup restaurable en 10 minutes (teste reellement)
+4. 100% hors-ligne, en local
+5. Chaque fichier valide par hash SHA-256
+
+PHASE 0 - FONDATIONS
+[ ] 0.1 Code sous Git (sans base ni fichiers CAO)
+[ ] 0.2 Backup automatique date (base + storage + code), regle 3-2-1
+[ ] 0.3 Test de restauration reel depuis le backup
+[ ] 0.4 Logs avec rotation, erreurs claires dans l'interface
+
+PHASE 1 - SOCLE PC STABLE
+[ ] 1.1 Environnement Windows propre (.venv, requirements figes)
+[ ] 1.2 Lanceur Windows teste sur le Python Windows reel
+[ ] 1.3 Base en WAL + version de schema (migrations numerotees)
+[ ] 1.4 Tests automatiques API (pytest)
+
+PHASE 2 - NOYAU CAD REEL
+[ ] 2.1 Installer build123d + OCCT (OCP)
+[ ] 2.2 Piece parametrique test : plaque 80x40x5, 2 trous
+[ ] 2.3 Export STEP AP242 + STL + DXF
+[ ] 2.4 Validation geometrique (volume, bbox, is_valid OCCT)
+[ ] 2.5 Generation en worker separe avec timeout (crash isole)
+
+PHASE 3 - VISIONNEUSE 3D
+[ ] 3.1 Conversion STEP -> mesh glTF/STL, cache par hash SHA-256
+[ ] 3.2 Three.js embarque en local (hors-ligne), orbit/zoom/pan, grille mm
+[ ] 3.3 Mesure de distance, coupe, dimensions, centre de masse
+
+PHASE 4 - PLM / DONNEES
+[ ] 4.1 Revisions (brouillon -> valide -> publie), jamais d'ecrasement
+[ ] 4.2 BOM automatique, export Excel/CSV
+[ ] 4.3 Lien piece <-> document <-> revision, historique qui/quand/quoi
+[ ] 4.4 Recherche plein-texte FTS5 (repos, pieces, documents)
+
+PHASE 5 - PARAMETRIQUE AVANCE
+[ ] 5.1 Table de parametres types avec unites (mm)
+[ ] 5.2 Bibliotheque de pieces types (plaque, support, arbre, boitier)
+[ ] 5.3 Contraintes simples : distances, symetrie, motifs de trous
+
+PHASE 6 - ASSEMBLAGE
+[ ] 6.1 Placement pieces + contraintes coincident/parallel
+[ ] 6.2 Vue eclatee + detection d'interference simple
+[ ] 6.3 BOM d'assemblage automatique
+
+PHASE 7 - MISE EN PLAN 2D
+[ ] 7.1 Vues de projection (TechDraw ou HLR OCCT)
+[ ] 7.2 Export DXF + PDF avec cartouche (projet, revision, echelle)
+[ ] 7.3 Cotations automatiques de base
+
+PHASE 8 - SIMULATION
+[ ] 8.1 FEM CalculiX en tache de fond (1 job a la fois, 16 Go RAM)
+[ ] 8.2 Resultats sur le modele + rapport lie a la revision
+[ ] 8.3 CFD OpenFOAM ensuite seulement
+
+PHASE 9 - ELECTRONIQUE (ECAD)
+[ ] 9.1 Projet KiCad lie au projet CAO (BOM commune)
+[ ] 9.2 kicadStepUp : carte -> trous de fixation boitier
+
+PHASE 10 - IA ENCADREE
+[ ] 10.1 IA propose script build123d via MCP, n'execute rien directement
+[ ] 10.2 Sandbox + timeout + validation geometrique + validation humaine
+[ ] 10.3 Journal prompt/resultat de chaque generation
+
+PHASE 11 - METIER AUTOMOBILE
+[ ] 11.1 Tracabilite exigences -> piece -> test (ISO 26262 / ASPICE)
+[ ] 11.2 Module CAN separe (opendbc, can-utils, DBC)
+[ ] 11.3 Zip fournisseur par revision (STEP + DXF/PDF + BOM)
+
+PHASE 12 - VRAIE APPLICATION PC
+[ ] 12.1 Packaging Windows (.exe Tauri/Electron/WebView2, raccourci Bureau)
+[ ] 12.2 100% hors-ligne, version affichee
+[ ] 12.3 Mises a jour zip versionnees + snapshot base avant migration
+
+PHASE 13 - SECURITE ET PERFORMANCE
+[ ] 13.1 Serveur lie a 127.0.0.1 uniquement
+[ ] 13.2 Import securise : extensions, taille max, hash, anti path-traversal
+[ ] 13.3 Indexation + chargement paresseux des listes
+
+PHASE 14 - MONTEE EN CHARGE (seulement si declencheur atteint)
+Declencheurs : plusieurs utilisateurs simultanes OU > quelques Go de fichiers
+OU acces distant.
+[ ] 14.1 Migration SQLite -> PostgreSQL (script teste)
+[ ] 14.2 Fichiers -> MinIO/S3
+Avant ces criteres : SQLite WAL + backup = option la plus robuste en solo.
+
+ORDRE D'EXECUTION
+Commence : Phase 0 (Git + backup + restauration testee)
+Puis Phase 1, puis Phase 2, etc. Aucune phase sautee.
