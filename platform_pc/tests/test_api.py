@@ -205,3 +205,28 @@ def test_fem_run_end_to_end(client, project_id):
     assert res["max_von_mises_mpa"] > 10  # traction 10kN sur 40x5 mm2 = 50 MPa nominaux
     assert res["max_displacement_mm"] > 0.005
     assert "FRD" in d["document_ids"] and "INP" in d["document_ids"]
+
+
+@pytest.mark.slow
+def test_cfd_run_end_to_end(client, project_id):
+    import app as appmod
+    if not appmod.cfd_binaries():
+        pytest.skip("OpenFOAM absent sur cette machine")
+    r = client.post(f"/api/projects/{project_id}/cfd/run",
+                    params={"name": "__test_cfd", "cells_per_side": 8, "end_time_s": 0.05})
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["job"]["status"] == "termine"
+    res = d["result"]
+    assert res["ok"] is True
+    assert res["final_time_s"] == pytest.approx(0.05)
+    assert res["max_velocity_m_s"] > 0.5  # le lid pousse le fluide
+    assert "case_zip" in d["document_ids"] and "result" in d["document_ids"]
+
+
+def test_cfd_degrades_without_binaries(client, project_id, monkeypatch):
+    import app as appmod
+    monkeypatch.setenv("PROJET_CAO_NO_CFD", "1")
+    r = client.post(f"/api/projects/{project_id}/cfd/run?cells_per_side=8&end_time_s=0.05")
+    assert r.status_code == 202, r.text
+    assert r.json()["status"] == "bloque_dependance"

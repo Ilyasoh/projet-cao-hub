@@ -989,6 +989,118 @@ def create_simulation(project_id: int, document_id: int,
     return {"job": job, "result": result, "document_ids": doc_ids}
 
 
+# ------------------------------------------------------------------ CFD / OpenFOAM (Phase 8.3)
+def cfd_binaries():
+    if os.environ.get("PROJET_CAO_NO_CFD"):
+        return None
+    home_env = Path.home() / ".venvs" / "cfd-env" / "bin"
+    for cand in (shutil.which("icoFoam"), home_env / "icoFoam"):
+        if cand and Path(cand).exists():
+            return str(cand)
+    return None
+
+
+def run_cfd_worker(out_dir: Path, name: str, params: dict):
+    script = worker_script("cfd_run.py")
+    if not script.exists():
+        raise HTTPException(503, "Worker CFD absent: platform_pc/tools/cfd_run.py")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    req = {"output_dir": str(out_dir), "name": name, "params": params,
+           "env_prefix": str(Path.home() / ".venvs" / "cfd-env")}
+    req_path = out_dir / f"{name}_request.json"
+    req_path.write_text(json.dumps(req), encoding="utf-8")
+    try:
+        proc = subprocess.run([sys.executable, str(script), "--request", str(req_path)],
+                              capture_output=True, text=True, timeout=900)
+    except subprocess.TimeoutExpired:
+        raise HTTPException(504, "CFD depasse le delai (worker tue, serveur intact)")
+    for line in (proc.stdout or "").splitlines():
+        if line.startswith("RESULT_JSON="):
+            return json.loads(line[len("RESULT_JSON="):])
+    raise HTTPException(502, f"Worker CFD sans resultat (code {proc.returncode}): {(proc.stderr or proc.stdout)[-400:]}")
+
+
+@app.post("/api/projects/{project_id}/cfd/run")
+def create_cfd(project_id: int, name: str | None = None,
+               size_mm: float = 100.0, cells_per_side: int = 20, end_time_s: float = 0.5,
+               lid_speed_m_s: float = 1.0, nu_m2_s: float = 1e-4):
+    con = get_db()
+    try:
+        ensure_platform_tables(con)
+        get_project_or_404(con, project_id)
+        if not cfd_binaries():
+            cur = con.execute(
+                "INSERT INTO simulation_jobs(project_id,document_id,solver,status,result_json,created_at) VALUES(?,?,?,'bloque_dependance',?,?)",
+                (project_id, None, "openfoam",
+                 json.dumps({"error": "OpenFOAM (icoFoam/blockMesh) non installe sur cette machine"}), now_iso()))
+            con.commit()
+            job = row_to_dict(con.execute("SELECT * FROM simulation_jobs WHERE id=?", (cur.lastrowid,)).fetchone())
+            return JSONResponse(job, status_code=202)
+        job_name = name or f"cavity_{cells_per_side}x{cells_per_side}"
+        cur = con.execute(
+            "INSERT INTO simulation_jobs(project_id,document_id,solver,status,created_at) VALUES(?,?,?,'en_cours',?)",
+            (project_id, None, "openfoam", now_iso()))
+        job_id = cur.lastrowid
+        con.commit()
+    finally:
+        con.close()
+
+    out_dir = STORAGE / "projects" / str(project_id) / "cfd" / f"job{job_id}"
+    params = {"size_mm": size_mm, "cells_per_side": cells_per_side, "end_time_s": end_time_s,
+              "lid_speed_m_s": lid_speed_m_s, "nu_m2_s": nu_m2_s}
+    result = {"ok": False, "error": "non lance"}
+    doc_ids = {}
+    try:
+        result = run_cfd_worker(out_dir, job_name, params)
+    except HTTPException:
+        con = get_db()
+        try:
+            con.execute("UPDATE simulation_jobs SET status='echec', result_json=? WHERE id=?",
+                        (json.dumps({"error": "CFD en echec"})[:20000], job_id))
+            con.commit()
+        finally:
+            con.close()
+        raise
+    except Exception as e:  # worker parti ou timeout : job en echec, serveur intact
+        result = {"ok": False, "error": str(e)[:500]}
+    con = get_db()
+    try:
+        if result.get("ok"):
+            result_dir = out_dir / job_name
+            zpath = out_dir / f"{job_name}.zip"
+            if result_dir.exists():
+                shutil.make_archive(str(zpath.with_suffix("")), "zip", root_dir=str(result_dir))
+            if zpath.exists():
+                data = zpath.read_bytes()
+                rel = str(zpath.relative_to(ROOT)) if zpath.is_relative_to(ROOT) else str(zpath)
+                cur = con.execute(
+                    "INSERT INTO documents(project_id,part_id,filename,kind,sha256,size_bytes,storage_path,created_at)"
+                    " VALUES(?,?,?,?,?,?,?,?)",
+                    (project_id, None, zpath.name, "CFD_CASE", hashlib.sha256(data).hexdigest(), len(data), rel, now_iso()))
+                doc_ids["case_zip"] = cur.lastrowid
+            res_path = out_dir / f"{job_name}_result.json"
+            res_path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+            data = res_path.read_bytes()
+            rel = str(res_path.relative_to(ROOT)) if res_path.is_relative_to(ROOT) else str(res_path)
+            cur = con.execute(
+                "INSERT INTO documents(project_id,part_id,filename,kind,sha256,size_bytes,storage_path,created_at)"
+                " VALUES(?,?,?,?,?,?,?,?)",
+                (project_id, None, res_path.name, "CFD_RESULT", hashlib.sha256(data).hexdigest(), len(data), rel, now_iso()))
+            doc_ids["result"] = cur.lastrowid
+            status = "termine"
+        else:
+            status = "echec"
+        con.execute("UPDATE simulation_jobs SET status=?, result_json=? WHERE id=?",
+                    (status, json.dumps(result)[:20000], job_id))
+        log_audit(con, "cfd.run", "simulation_job", job_id,
+                  {"project_id": project_id, "status": status, "name": job_name})
+        con.commit()
+        job = row_to_dict(con.execute("SELECT * FROM simulation_jobs WHERE id=?", (job_id,)).fetchone())
+    finally:
+        con.close()
+    return {"job": job, "result": result, "document_ids": doc_ids}
+
+
 # ------------------------------------------------------------------ IA gardee (Phase 10)
 def propose_from_prompt(prompt: str):
     low = prompt.lower()
@@ -1427,6 +1539,35 @@ def parse_kicad_pcb(text):
             "board_bbox_mm": bbox, "thickness_mm": thickness}
 
 
+def find_kicad_cli():
+    """Localise kicad-cli : variable d'env, emplacements d'installation Windows connus, PATH."""
+    env = os.environ.get("KICAD_CLI_PATH")
+    cands = []
+    if env:
+        cands.append(Path(env))
+    home = Path.home()
+    for ver in ("10.0", "9.0", "8.0"):
+        cands += [Path(f"C:/Program Files/KiCad/{ver}/bin/kicad-cli.exe"),
+                  home / "AppData" / "Local" / "Programs" / "KiCad" / ver / "bin" / "kicad-cli.exe"]
+    which = shutil.which("kicad-cli") or shutil.which("kicad-cli.exe")
+    if which:
+        cands.append(Path(which))
+    for c in cands:
+        if c.exists():
+            return str(c)
+    return None
+
+
+def export_pcb_step(cli: str, board: Path, out_step: Path) -> bool:
+    """Exporte le STEP 3D d'une carte via kicad-cli (sous-processus, delai limite)."""
+    try:
+        proc = subprocess.run([cli, "pcb", "export", "step", "--output", str(out_step), str(board)],
+                              capture_output=True, text=True, timeout=300)
+        return proc.returncode == 0 and out_step.exists() and out_step.stat().st_size > 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
 @app.post("/api/projects/{project_id}/ecad/import-kicad")
 async def import_kicad(project_id: int, file: UploadFile = File(...)):
     """Importe un .kicad_pcb/.kicad_sch : document ECAD + BOM synthetisee depuis les empreintes."""
@@ -1490,8 +1631,26 @@ async def import_kicad(project_id: int, file: UploadFile = File(...)):
                     (project_id, None, label[:200], len(refs), "piece",
                      f"ECAD import {safe_name} refs={','.join(refs[:12])}", now_iso()))
                 bom_created += 1
+        step_doc_id = None
+        if ext == ".kicad_pcb":
+            cli = find_kicad_cli()
+            if cli:
+                out_step = dest_dir / (dest.stem + "_kicad.step")
+                if export_pcb_step(cli, dest, out_step):
+                    step_doc_id = con.execute(
+                        "INSERT INTO documents(project_id,part_id,filename,kind,sha256,size_bytes,storage_path,created_at)"
+                        " VALUES(?,?,?,?,?,?,?,?)",
+                        (project_id, None, out_step.name, "PCB_STEP",
+                         hashlib.sha256(out_step.read_bytes()).hexdigest(), out_step.stat().st_size,
+                         str(out_step.relative_to(ROOT)) if out_step.is_relative_to(ROOT) else str(out_step),
+                         now_iso())).lastrowid
+                else:
+                    warnings.append("kicad-cli present mais export STEP PCB echoue (voir logs KiCad)")
+            else:
+                warnings.append("kicad-cli absent : STEP PCB non genere (import S-expression seul)")
         log_audit(con, "ecad.import_kicad", "document", doc_id,
-                  {"project_id": project_id, "file": safe_name, "bom_lines": bom_created})
+                  {"project_id": project_id, "file": safe_name, "bom_lines": bom_created,
+                   "step_document_id": step_doc_id})
         con.commit()
     finally:
         con.close()
@@ -1503,6 +1662,8 @@ async def import_kicad(project_id: int, file: UploadFile = File(...)):
             "thickness_mm": summary.get("thickness_mm"),
             "footprints": summary.get("footprints", [])[:500],
             "symbols": summary.get("symbols", [])[:500],
+            "step_exported": step_doc_id is not None,
+            "step_document_id": step_doc_id,
             "warnings": warnings}
 
 

@@ -84,7 +84,12 @@ PHASE 8 - SIMULATION
       Test reel plaque : 812 noeuds, 2272 C3D4, disp max 0.0228 mm (theorie barre 0.020),
       von Mises max 65.2 MPa pour 50 MPa nominaux. Endpoint degrade proprement
       (202 bloque_dependance) si ccx/gmsh absents.
-[ ] 8.3 CFD OpenFOAM : non fait (machine 16 Go RAM ; a lancer seulement sur besoin reel).
+[x] 8.3 CFD OpenFOAM (cavity icoFoam) : env conda local ~/.venvs/cfd-env (micromamba,
+      sans sudo) + worker tools/cfd_run.py qui genere le cas, lance blockMesh/icoFoam,
+      lit temps final et v max. Prouve : 10x10, t=0.1 s, v max 1.0 m/s, 0.88 s ;
+      8x8 t=0.05 s via l'API (job termine, zip cas + JSON resultat en documents).
+      Degradation propre (202 bloque_dependance) si binaires absents.
+      Limite honnete : cavity lid-driven ~0.1-0.5 s uniquement ; pas de cas complexe.
 
 PHASE 9 - ELECTRONIQUE (ECAD)
 [x] 9.1 Import KiCad reel : parseur S-expression .kicad_pcb (empreintes avec references,
