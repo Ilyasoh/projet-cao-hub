@@ -80,7 +80,7 @@ MISE A JOUR CFD/ECAD STEP/EXE (2026-12-08, suite) — termine :
   10x10 t=0.1 s (v=1.0), cas zippe + JSON resultat en documents, degradation 202
   si binaires absents. Tests pytest : 14/14 verts.
 - ECAD reel : import .kicad_pcb parse (empreintes, bbox Edge.Cuts, epaisseur) + BOM auto ;
-  detection/export kicad-cli (KiCad 10.0.8) cables, installeur pret (969 Mo) mais
-  installation bloquee par UAC (elevation interactive) -> action Ilyas.
+  export STEP PCB via kicad-cli 10.0.8 (C:\KiCad) prouve dans l'exe fige
+  (document PCB_STEP 9203 o AP214IS + hash). Le parseur reste le plan B.
 - Exe Windows : dist/ProjetCAO/ProjetCAO.exe reconstruit avec workers CAD/FEM/CFD bundle.
 - Restes honnetes : STEP AP242 (garde-fou local ; AP214IS neutre conserve).
