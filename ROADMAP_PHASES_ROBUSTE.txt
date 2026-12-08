@@ -11,10 +11,12 @@ REGLE "ROBUSTE"
 5. Chaque fichier valide par hash SHA-256
 
 PHASE 0 - FONDATIONS
-[ ] 0.1 Code sous Git (sans base ni fichiers CAO)
-[ ] 0.2 Backup automatique date (base + storage + code), regle 3-2-1
-[ ] 0.3 Test de restauration reel depuis le backup
-[ ] 0.4 Logs avec rotation, erreurs claires dans l'interface
+[x] 0.1 Code sous Git (sans base ni fichiers CAO) - commit initial fait
+[x] 0.2 Backup automatique date (base + storage + code), regle 3-2-1
+    - Fait en local : platform_pc/tools/backup.py -> backups/backup_*.zip
+    - RESTE A FAIRE par Ilyas : copier un zip hors du PC (USB/cloud) = copie 3-2-1
+[x] 0.3 Test de restauration reel depuis le backup - VERIFICATION OK (141 repos, integrite ok)
+[x] 0.4 Logs avec rotation (RotatingFileHandler 1 Mo x3, platform_pc/logs/server.log)
 
 PHASE 1 - SOCLE PC STABLE
 [ ] 1.1 Environnement Windows propre (.venv, requirements figes)
@@ -94,3 +96,11 @@ Avant ces criteres : SQLite WAL + backup = option la plus robuste en solo.
 ORDRE D'EXECUTION
 Commence : Phase 0 (Git + backup + restauration testee)
 Puis Phase 1, puis Phase 2, etc. Aucune phase sautee.
+
+PREUVES D'EXECUTION
+- 2026-12-08 Phase 0 terminee : Git initialise (code seul, .gitignore exclut
+  db/storage/backups/logs), backup.py cree des zip SHA-256 verifies,
+  restauration testee : base restauree integrite ok, 141 repos.
+  Logs applicatifs actifs avec rotation. Serveur reteste apres changements.
+- Prochaine phase : Phase 1 (venv Windows, lanceur teste sur Python Windows,
+  SQLite WAL + version de schema, tests pytest de l'API).

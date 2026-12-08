@@ -58,7 +58,7 @@ def collect_files(stage: Path):
         dst_con.close()
         src_con.close()
         copied.append("master.db")
-    for name in ("Projet_CAO.txt", "ROADMAP_PHASES_ROBUSTE.txt", "repos_master.csv"):
+    for name in (".gitignore", "Projet_CAO.txt", "ROADMAP_PHASES_ROBUSTE.txt", "repos_master.csv"):
         copy_one(ROOT / name, name)
     copy_one(ROOT / "platform_pc", "platform_pc")
     if (ROOT / "storage").exists():

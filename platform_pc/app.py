@@ -8,6 +8,7 @@ Puis ouvrir:         http://127.0.0.1:8765
 import hashlib
 import json
 import logging
+import logging.handlers
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
@@ -28,7 +29,9 @@ app = FastAPI(title="Projet CAO - Plateforme PC", version="0.1.0")
 LOG_DIR = BASE / "logs"
 LOG_DIR.mkdir(parents=True, exist_ok=True)
 logging.basicConfig(
-    filename=LOG_DIR / "server.log",
+    handlers=[logging.handlers.RotatingFileHandler(
+        LOG_DIR / "server.log", maxBytes=1_000_000, backupCount=3, encoding="utf-8"
+    )],
     level=logging.INFO,
     format="%(asctime)s %(levelname)s %(name)s: %(message)s",
 )
