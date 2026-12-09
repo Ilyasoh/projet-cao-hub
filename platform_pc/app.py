@@ -29,6 +29,8 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+import advanced_plm
+
 if getattr(sys, "frozen", False):
     BASE = Path(sys.executable).resolve().parent
     _cands = [BASE, BASE.parent, BASE.parent.parent, BASE.parent.parent.parent]
@@ -184,6 +186,7 @@ def ensure_platform_tables(con):
         CREATE INDEX IF NOT EXISTS idx_req_project ON requirements(project_id);
         """
     )
+    advanced_plm.ensure_extension(con)
     _add_column(con, "parts", "revision_no", "INTEGER DEFAULT 1")
     _add_column(con, "parts", "status", "TEXT DEFAULT 'brouillon'")
     _add_column(con, "parts", "updated_at", "TEXT")
@@ -276,6 +279,8 @@ def stats():
             "requirements": count("requirements"), "ai_proposals": count("ai_proposals"),
             "schema_version": SCHEMA_VERSION,
         }
+        stats.update(advanced_plm.stats_extra(con))
+        return stats
     finally:
         con.close()
 
@@ -1675,6 +1680,8 @@ def index():
 
 if STATIC.exists():
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+advanced_plm.register_routes(app)
 
 
 if __name__ == "__main__":

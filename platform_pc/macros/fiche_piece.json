@@ -1,0 +1,9 @@
+{
+  "description": "Genere une plaque (CAD), enregistre la piece + revision, puis un package fournisseur.",
+  "defaults": {"part_name": "Flasque"},
+  "steps": [
+    {"id": "cad", "op": "cad", "params": {"template": "plaque", "part_name": "${params.part_name}", "params": {"l": 120, "w": 80, "t": 6}}},
+    {"id": "package", "op": "package"},
+    {"id": "log", "op": "log", "params": {"message": "Piece ${params.part_name} generee + package produit"}}
+  ]
+}

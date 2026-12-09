@@ -1,0 +1,8 @@
+{
+  "description": "Produit un package fournisseur (zip) + export BOM multi-niveaux, et journalise les deux.",
+  "steps": [
+    {"id": "package", "op": "package"},
+    {"id": "bom", "op": "bom_export"},
+    {"id": "log", "op": "log", "params": {"message": "Dossier fournisseur evalue"}}
+  ]
+}

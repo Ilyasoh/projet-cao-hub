@@ -1,0 +1,7 @@
+{
+  "description": "Impote un CSV BOM (colonnes designation,quantite,unite,notes) dans la BOM courante du projet.",
+  "steps": [
+    {"id": "import", "op": "bom_import", "params": {"csv_path": "${params.csv_path}"}},
+    {"id": "log", "op": "log", "params": {"message": "BOM importee depuis ${params.csv_path}"}}
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "description": "Genere une plaque puis lance une etude FEM (CalculiX) sur son STEP.",
+  "defaults": {"part_name": "Flasque", "force_N": 1000.0},
+  "steps": [
+    {"id": "cad", "op": "cad", "params": {"template": "plaque", "part_name": "${params.part_name}", "params": {"l": 120, "w": 80, "t": 6}}},
+    {"id": "fem", "op": "simulation", "params": {"document_id": "${cad.document_ids.STEP}", "force_N": "${params.force_N}"}},
+    {"id": "log", "op": "log", "params": {"message": "FEM terminee pour ${params.part_name}"}}
+  ]
+}
