@@ -10,6 +10,7 @@ import hashlib
 import io
 import json
 import re
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -18,6 +19,15 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 
 MACRO_DIR = Path(__file__).resolve().parent / "macros"
+
+
+def _macro_dirs():
+    """Dossiers de macros : source, puis dossier de l'exe (build one-dir)."""
+    cands = [MACRO_DIR]
+    if getattr(sys, "frozen", False):
+        exe_dir = Path(sys.executable).resolve().parent
+        cands += [exe_dir / "macros", exe_dir / "_internal" / "macros"]
+    return cands
 
 
 def _now():
@@ -283,19 +293,22 @@ def inspect_document_schema(path: str):
 # ------------------------------------------------------------------ macros
 def load_macros():
     out = {}
-    if not MACRO_DIR.exists():
-        return out
-    for p in sorted(MACRO_DIR.glob("*.json")):
-        try:
-            data = json.loads(p.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+    for d in _macro_dirs():
+        if not d.exists():
             continue
-        if isinstance(data, dict) and isinstance(data.get("steps"), list):
-            out[p.stem] = {
-                "description": data.get("description", ""),
-                "defaults": data.get("defaults", {}) or {},
-                "steps": data["steps"],
-            }
+        for p in sorted(d.glob("*.json")):
+            try:
+                data = json.loads(p.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            if isinstance(data, dict) and isinstance(data.get("steps"), list):
+                out[p.stem] = {
+                    "description": data.get("description", ""),
+                    "defaults": data.get("defaults", {}) or {},
+                    "steps": data["steps"],
+                }
+        if out:
+            break
     return out
 
 
