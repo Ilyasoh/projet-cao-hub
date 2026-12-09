@@ -126,6 +126,17 @@ def test_macro_reference_resolution():
     assert ap._lookup("params.force_N", steps, {"force_N": 1000.0}) == 1000.0
 
 
+def test_macro_jsonable_response():
+    import advanced_plm as ap
+
+    class Resp:
+        body = b'{"detail": "bloque", "status_code": 202}'
+
+    assert ap._jsonable(Resp()) == {"detail": "bloque", "status_code": 202}
+    assert ap._jsonable({"a": 1}) == {"a": 1}
+    assert ap._jsonable("texte") == "texte"
+
+
 def test_document_schema_step_and_ap242(client, project_id):
     content = ("ISO-10303-21;\nHEADER;\nFILE_SCHEMA('AP214IS');\nENDSEC;\n"
                "END-ISO-10303-21;\n").encode()

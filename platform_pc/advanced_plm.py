@@ -484,6 +484,18 @@ def _op(op, con, project_id, args, steps, params):
     raise HTTPException(422, f"Operation de macro inconnue: {op}")
 
 
+def _jsonable(result):
+    """Normalise les retour d'ops (JSONResponse, objets) pour le journal JSON."""
+    if hasattr(result, "body"):
+        try:
+            return json.loads(result.body)
+        except Exception:
+            return {"raw": str(getattr(result, "body", ""))[:2000]}
+    if isinstance(result, (dict, list, str, int, float, bool)) or result is None:
+        return result
+    return {"result": str(result)}
+
+
 def execute_macro(con, project_id, name, params=None, macros=None):
     macros = macros if macros is not None else load_macros()
     if name not in macros:
@@ -497,7 +509,7 @@ def execute_macro(con, project_id, name, params=None, macros=None):
         for st in macro["steps"]:
             sid = str(st.get("id") or f"step{len(steps) + 1}")
             args = _resolve(st.get("params") or {}, steps, merged)
-            result = _op(st["op"], con, project_id, args, steps, merged)
+            result = _jsonable(_op(st["op"], con, project_id, args, steps, merged))
             steps.append({"id": sid, "op": st["op"], "ok": True, "result": result})
     except Exception as e:
         status, error = "echec", str(e)[:2000]
