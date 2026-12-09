@@ -270,7 +270,7 @@ def stats():
         def count(t):
             return con.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
 
-        return {
+        stats = {
             "repos": count("repos"), "categories": count("categories"),
             "total_stars": con.execute("SELECT COALESCE(SUM(stars),0) FROM repos").fetchone()[0],
             "projects": count("projects"), "parts": count("parts"),
