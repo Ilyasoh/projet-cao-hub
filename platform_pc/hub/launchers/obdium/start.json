@@ -1,0 +1,12 @@
+{
+  "run": [
+    {
+      "method": "shell.run",
+      "params": {
+        "message": [
+          "powershell -NoProfile -Command \"$exe=@((Join-Path $env:LOCALAPPDATA 'Programs\\obdium\\obdium.exe'),'C:\\Program Files\\obdium\\obdium.exe') | Where-Object { Test-Path $_ } | Select-Object -First 1; if($exe){Start-Process $exe}else{Write-Error 'obdium introuvable'}\""
+        ]
+      }
+    }
+  ]
+}

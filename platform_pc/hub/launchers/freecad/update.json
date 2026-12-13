@@ -1,0 +1,12 @@
+{
+  "run": [
+    {
+      "method": "shell.run",
+      "params": {
+        "message": [
+          "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$ErrorActionPreference='Stop'; $z=Join-Path $env:TEMP 'FreeCAD.7z'; Invoke-WebRequest 'https://github.com/FreeCAD/FreeCAD/releases/download/26.3/FreeCAD_26.3-Windows-x86_64.7z' -OutFile $z; $p=Join-Path $env:LOCALAPPDATA 'Programs'; $d=Join-Path $p 'FreeCAD'; if(Test-Path $d){Remove-Item $d -Recurse -Force}; & (Join-Path $env:SystemRoot 'System32\\tar.exe') -xf $z -C $p; Rename-Item (Join-Path $p 'FreeCAD_26.3-Windows-x86_64') 'FreeCAD'; Remove-Item $z -Force\""
+        ]
+      }
+    }
+  ]
+}

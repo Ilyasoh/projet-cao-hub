@@ -6,7 +6,7 @@ if not exist .venv-win\Scripts\python.exe (
   python -m venv .venv-win
   .venv-win\Scripts\pip.exe install fastapi uvicorn python-multipart reportlab pyinstaller
 )
-.venv-win\Scripts\python -m PyInstaller --onedir --noconfirm --name ProjetCAO --add-data "static;static" --add-data "tools;tools" --collect-submodules uvicorn --hidden-import multipart app.py
+.venv-win\Scripts\python -m PyInstaller --onedir --noconfirm --name ProjetCAO --add-data "static;static" --add-data "tools;tools" --add-data "macros;macros" --collect-submodules uvicorn --hidden-import multipart app.py
 if %ERRORLEVEL% EQU 0 (
   echo BUILD_OK
 ) else (

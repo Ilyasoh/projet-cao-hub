@@ -1,0 +1,12 @@
+{
+  "run": [
+    {
+      "method": "shell.run",
+      "params": {
+        "message": [
+          "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$ErrorActionPreference='Stop'; $z=Join-Path $env:TEMP 'soma.zip'; Invoke-WebRequest 'https://github.com/Kai-Jungsthoefel/SOMA/releases/download/v1.1.0/SOMA-1.1.0-win-x64.zip' -OutFile $z; $p=Join-Path $env:LOCALAPPDATA 'Programs'; $t=Join-Path $p 'SOMA'; if(Test-Path $t){Remove-Item $t -Recurse -Force}; Expand-Archive $z $t -Force; Remove-Item $z -Force\""
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "run": [
+    {
+      "method": "shell.run",
+      "params": {
+        "message": [
+          "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$ErrorActionPreference='Stop'; $z=Join-Path $env:TEMP 'mitcad.zip'; Invoke-WebRequest 'https://github.com/mitcad/Mitcad/releases/download/v0.87.0/mitcad-0.87.0-windows-x64.zip' -OutFile $z; $p=Join-Path $env:LOCALAPPDATA 'Programs'; $t=Join-Path $p 'Mitcad'; if(Test-Path $t){Remove-Item $t -Recurse -Force}; Expand-Archive $z (Join-Path $p '_mitcad_tmp') -Force; $inner=Get-ChildItem (Join-Path $p '_mitcad_tmp') | Select-Object -First 1; if($inner.PSIsContainer){Move-Item $inner.FullName $t; Remove-Item (Join-Path $p '_mitcad_tmp') -Recurse -Force}else{Move-Item (Join-Path $p '_mitcad_tmp') $t}; Remove-Item $z -Force\""
+        ]
+      }
+    }
+  ]
+}

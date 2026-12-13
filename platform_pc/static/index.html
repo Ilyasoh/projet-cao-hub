@@ -32,6 +32,19 @@
   th { color:#9fc7e8; }
   a { color:#7db8e8; }
   .muted { color:#8a94a6; font-size:12px; }
+  .badge { display:inline-block; padding:1px 7px; border-radius:10px; font-size:11px; background:#2b3a4a; color:#cfe3f5; white-space:nowrap; }
+  .badge.lc { background:#1d6b3f; color:#d8f5e3; }
+  .badge.int-skills { background:#5c4d7d; color:#e6ddf5; }
+  .badge.int-mcp { background:#8a5a1f; color:#f7e6cf; }
+  .badge.int-doc { background:#4a4a4a; color:#cfcfcf; }
+  #fiche h3 { margin:0 0 8px; font-size:15px; }
+  #fiche p { margin:8px 0; font-size:13px; }
+  #fiche a { margin-right:auto; }
+  .k-gui { background:#1f4e79; } .k-web { background:#2d6a4f; } .k-cli { background:#5c4d7d; }
+  .k-mcp { background:#8a5a1f; } .k-lib { background:#2b4d6f; } .k-plugin { background:#6f2b4d; }
+  .k-data { background:#4d6f2b; } .k-resource { background:#4a4a4a; }
+  .repo-row { cursor:pointer; } .repo-row:hover td { background:#20262f; }
+  .repo-row[data-launchable="0"] td { opacity:.5; }
   ul { margin:4px 0 10px 16px; padding:0; }
 </style>
 </head>
@@ -39,6 +52,8 @@
 <header>
   <h1>PROJET CAO — PLATEFORME PC TYPE CATIA</h1>
   <span class="stats" id="stats">Chargement…</span>
+  <a href="/dashboard" style="background:#2c6a9e; color:#fff; padding:6px 10px; border-radius:6px; font-size:12px; text-decoration:none;">📊 Tableau de bord</a>
+  <button id="clearCacheBtn" title="Supprime les clones de repos telecharges (storage/hub)">Cache clones</button>
 </header>
 
 <div class="layout">
@@ -71,11 +86,23 @@
       <div class="filters">
         <input id="search" type="search" placeholder="Rechercher un repo…" size="32">
         <select id="catFilter"><option value="">Toutes categories</option></select>
+        <select id="kindFilter">
+          <option value="">Tous les types</option>
+          <option value="gui">GUI</option>
+          <option value="web">Web</option>
+          <option value="cli">CLI</option>
+          <option value="mcp">MCP</option>
+          <option value="lib">Bibliotheque</option>
+          <option value="plugin">Plugin</option>
+          <option value="data">Modeles/Donnees</option>
+          <option value="resource">Ressource</option>
+        </select>
+        <label style="display:flex; align-items:center; gap:6px; font-size:12px; color:#e8ecf1;"><input id="onlyLaunchable" type="checkbox"> Lanceables uniquement</label>
         <button id="refreshRepos">Actualiser</button>
       </div>
       <div style="max-height:320px; overflow:auto;">
         <table>
-          <thead><tr><th>Cat</th><th>Repo</th><th>Stars</th><th>Langage</th><th>Description</th></tr></thead>
+          <thead><tr><th>Cat</th><th>Type</th><th>Repo</th><th>Stars</th><th>Langage</th><th>Description</th></tr></thead>
           <tbody id="repoRows"></tbody>
         </table>
       </div>
@@ -111,6 +138,8 @@
 
 <script>
 const $ = id => document.getElementById(id);
+const KIND_LABEL = {gui:'GUI', web:'Web', cli:'CLI', mcp:'MCP', lib:'Bibliotheque', plugin:'Plugin', data:'Donnees', resource:'Ressource'};
+const REPO_BY_ID = {};
 
 // --- Modules CATIA ---
 document.querySelectorAll('#modules button[data-m]').forEach(b=>{
@@ -136,14 +165,32 @@ async function loadCategories(){
 }
 
 async function loadRepos(){
-  const cat = $('catFilter').value, q = $('search').value.trim();
+  const cat = $('catFilter').value, q = $('search').value.trim(), kind = $('kindFilter').value;
   let url = '/api/repos?limit=500';
   if(cat) url += '&category='+encodeURIComponent(cat);
+  if(kind) url += '&kind='+encodeURIComponent(kind);
   if(q) url += '&search='+encodeURIComponent(q);
   const rows = await getJSON(url);
-  $('repoRows').innerHTML = rows.map(r=>
-    '<tr><td>'+r.category_code+'</td><td><a href="'+r.html_url+'" target="_blank">'+r.full_name+'</a></td><td>'+r.stars+'</td><td>'+(r.language||'-')+'</td><td>'+((r.description||'').slice(0,110))+'</td></tr>'
-  ).join('') || '<tr><td colspan="5">Aucun repo</td></tr>';
+  rows.forEach(r=>{ REPO_BY_ID[r.id] = r; });
+  const visible = $('onlyLaunchable').checked ? rows.filter(r=>r.launchable) : rows;
+  $('repoRows').innerHTML = visible.map(r=>{
+    const int = r.integration;
+    const intBadge = int ? '<span class="badge int-'+int.mode+'" title="'+int.unlock.replace(/"/g,'&quot;')+'">'+int.label+'</span> ' : '';
+    const tip = r.launchable ? 'Cliquer pour lancer' : ('Motif: '+(r.block_reason||''));
+    return '<tr class="repo-row" data-repo-id="'+r.id+'" data-repo-name="'+r.full_name+'" data-launchable="'+(r.launchable?1:0)+'" title="'+tip.replace(/"/g,'&quot;')+'">'+
+    '<td>'+r.category_code+'</td>'+
+    '<td><span class="badge k-'+r.runnable_kind+'">'+(KIND_LABEL[r.runnable_kind]||r.runnable_kind)+'</span></td>'+
+    '<td>'+(r.launchable?'<span class="badge lc" title="Lancement en 1 clic">1-clic</span> ':intBadge)+r.full_name+' <a href="'+r.html_url+'" target="_blank" title="Ouvrir sur GitHub">&#8599;</a></td>'+
+    '<td>'+r.stars+'</td><td>'+(r.language||'-')+'</td><td>'+((r.description||'').slice(0,110))+'</td></tr>';
+  }).join('') || '<tr><td colspan="6">Aucun repo</td></tr>';
+  $('repoRows').querySelectorAll('tr[data-repo-id]').forEach(tr => {
+    tr.addEventListener('click', e => {
+      if (e.target.closest('a')) return;
+      const repo = REPO_BY_ID[tr.dataset.repoId];
+      if (repo && repo.launchable) launchRepo(tr.dataset.repoId, tr.dataset.repoName);
+      else if (repo) openFiche(repo);
+    });
+  });
 }
 
 async function loadProjects(){
@@ -163,6 +210,8 @@ async function loadPartsAndDocs(){
 }
 
 $('catFilter').addEventListener('change', loadRepos);
+$('kindFilter').addEventListener('change', loadRepos);
+$('onlyLaunchable').addEventListener('change', loadRepos);
 $('search').addEventListener('input', loadRepos);
 $('refreshRepos').addEventListener('click', loadRepos);
 $('projectSelect').addEventListener('change', loadPartsAndDocs);
@@ -192,12 +241,161 @@ $('uploadForm').addEventListener('submit', async e=>{
   loadPartsAndDocs(); loadStats();
 });
 
-(async ()=>{ try{ await loadStats(); await loadCategories(); await loadRepos(); await loadProjects(); }
+async function loadCacheInfo(){
+  try{
+    const c = await getJSON('/api/hub/cache');
+    $('clearCacheBtn').textContent = 'Cache clones : '+(c.size_mb>=1024?(c.size_mb/1024).toFixed(1)+' Go':c.size_mb+' Mo');
+  }catch(e){}
+}
+
+$('clearCacheBtn').addEventListener('click', async ()=>{
+  if(!confirm('Supprimer les clones telecharges ? Ils seront re-telecharges au prochain lancement.')) return;
+  const r = await fetch('/api/hub/cache/clear', {method:'POST'});
+  if(!r.ok){ alert('Erreur: '+(await r.text())); return; }
+  const b = await r.json();
+  alert('Cache vide: '+b.removed+' clone(s), '+b.freed_mb+' Mo liberes.');
+  loadCacheInfo();
+});
+
+(async ()=>{ try{
+  const p = new URLSearchParams(location.search);
+  if(p.get('kind')) $('kindFilter').value = p.get('kind');
+  if(p.get('q')) $('search').value = p.get('q');
+  if(p.get('launchable')==='1') $('onlyLaunchable').checked = true;
+  await loadStats(); await loadCategories(); await loadRepos(); await loadProjects(); await loadCacheInfo(); }
   catch(e){ $('stats').textContent = 'Erreur de connexion au serveur local: '+e.message; } })();
 </script>
 <script type="importmap">
 {"imports":{"three":"/static/vendor/three.module.js","three/addons/":"/static/vendor/addons/"}}
 </script>
 <script type="module" src="/static/viewer.js"></script>
+
+<div id="launchBar" style="display:none; position:fixed; left:0; right:0; bottom:0; z-index:60; background:#10151c; border-top:2px solid #1f6fb2; padding:10px 14px; box-shadow:0 -6px 18px rgba(0,0,0,.5);">
+  <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+    <strong id="launchTitle">Lancement</strong>
+    <span id="launchStatus" class="badge">—</span>
+    <span id="launchMsg" class="muted"></span>
+    <button id="launchOpen" style="display:none">Ouvrir l'app</button>
+    <button id="launchStop">Arreter</button>
+    <button id="launchClose">Fermer</button>
+  </div>
+  <pre id="launchLog" style="max-height:140px; overflow:auto; background:#0d1015; border:1px solid #333; padding:8px; margin:8px 0 0; font-size:11px; white-space:pre-wrap;"></pre>
+</div>
+
+<div id="fiche" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:70;">
+  <div style="max-width:560px; margin:12vh auto; background:#1b1f26; border:1px solid #3a4353; border-radius:10px; padding:16px;">
+    <h3 id="ficheName"></h3>
+    <p><span id="ficheMode" class="badge"></span> <span id="ficheKind" class="badge"></span></p>
+    <p id="ficheReasonWrap"><strong>Motif verifie :</strong> <span id="ficheReason"></span></p>
+    <p><strong>Deverrouillage :</strong> <span id="ficheUnlock"></span></p>
+    <p class="muted" id="ficheHint"></p>
+    <div style="display:flex; gap:8px; align-items:center; margin-top:12px;">
+      <a id="ficheGithub" target="_blank">GitHub &#8599;</a>
+      <button id="ficheInstall" style="display:none">Installer</button>
+      <button id="ficheClose">Fermer</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let launchTimer = null, currentJob = null, openedJob = null, ficheRepo = null;
+const LAUNCH_LABEL = {queued:'En attente', installing:'Installation…', starting:'Demarrage…', succeeded:'OK', failed:'Echec', stopped:'Arrete'};
+
+async function errText(r) {
+  try { const j = await r.json(); return j.detail || JSON.stringify(j); }
+  catch (e) { return r.status + ' ' + r.statusText; }
+}
+
+function showLaunch(title, status, message) {
+  $('launchBar').style.display = 'block';
+  $('launchTitle').textContent = title;
+  $('launchStatus').textContent = LAUNCH_LABEL[status] || status;
+  $('launchMsg').textContent = message || '';
+}
+
+async function launchRepo(id, name) {
+  try {
+    const r = await fetch('/api/repos/' + id + '/launch', {method:'POST'});
+    if (!r.ok) { showLaunch(name, 'failed', await errText(r)); return; }
+    const job = await r.json();
+    currentJob = job.job_id;
+    showLaunch(name, 'queued', '');
+    $('launchLog').textContent = '';
+    pollLaunch();
+  } catch (e) { showLaunch(name, 'failed', e.message); }
+}
+
+async function pollLaunch() {
+  clearTimeout(launchTimer);
+  if (!currentJob) return;
+  try {
+    const job = await getJSON('/api/launch/jobs/' + currentJob);
+    showLaunch($('launchTitle').textContent, job.status, job.message || '');
+    $('launchLog').textContent = job.log_tail || '';
+    $('launchLog').scrollTop = $('launchLog').scrollHeight;
+    if (job.status === 'succeeded' && job.web_url) {
+      $('launchOpen').style.display = 'inline-block';
+      $('launchOpen').dataset.url = job.web_url;
+      if (openedJob !== currentJob) {
+        openedJob = currentJob;
+        window.open(job.web_url, '_blank');
+      }
+    } else {
+      $('launchOpen').style.display = 'none';
+    }
+    if (!['succeeded','failed','stopped'].includes(job.status)) launchTimer = setTimeout(pollLaunch, 1000);
+  } catch (e) { showLaunch($('launchTitle').textContent, 'failed', e.message); }
+}
+
+function openFiche(r) {
+  ficheRepo = r;
+  const int = r.integration;
+  $('ficheName').textContent = r.full_name;
+  $('ficheMode').textContent = int.label;
+  $('ficheMode').className = 'badge int-' + int.mode;
+  $('ficheKind').textContent = KIND_LABEL[r.runnable_kind] || r.runnable_kind;
+  $('ficheReason').textContent = r.block_reason || '';
+  $('ficheReasonWrap').style.display = r.block_reason ? 'block' : 'none';
+  $('ficheUnlock').textContent = int.unlock;
+  $('ficheHint').textContent = int.mode === 'doc'
+    ? 'Aucune installation possible sur ce PC : source et motif verifies.'
+    : (int.mode === 'skills'
+      ? 'Copie les skills dans le dossier skills de ton agent (~/.qoder/skills).'
+      : 'Ecrit la config MCP dans storage/hub/mcp (un hote CAD est requis pour executer).');
+  $('ficheGithub').href = r.html_url;
+  $('ficheInstall').style.display = int.mode === 'doc' ? 'none' : 'inline-block';
+  $('fiche').style.display = 'block';
+}
+
+$('ficheClose').addEventListener('click', () => { $('fiche').style.display = 'none'; });
+$('fiche').addEventListener('click', e => { if (e.target === $('fiche')) $('fiche').style.display = 'none'; });
+
+$('ficheInstall').addEventListener('click', async () => {
+  if (!ficheRepo) return;
+  const repo = ficheRepo;
+  const r = await fetch('/api/repos/' + repo.id + '/integrate', {method:'POST'});
+  if (!r.ok) { $('fiche').style.display = 'none'; showLaunch(repo.full_name, 'failed', await errText(r)); return; }
+  const data = await r.json();
+  $('fiche').style.display = 'none';
+  if (!data.job_id) { showLaunch(repo.full_name, 'succeeded', data.unlock || 'Fiche'); return; }
+  currentJob = data.job_id;
+  showLaunch(repo.full_name, 'queued', '');
+  $('launchLog').textContent = '';
+  pollLaunch();
+});
+
+$('launchStop').addEventListener('click', async () => {
+  if (!currentJob) return;
+  await fetch('/api/launch/jobs/' + currentJob + '/stop', {method:'POST'});
+  pollLaunch();
+});
+$('launchOpen').addEventListener('click', () => {
+  const url = $('launchOpen').dataset.url;
+  if (url) window.open(url, '_blank');
+});
+$('launchClose').addEventListener('click', () => {
+  clearTimeout(launchTimer); currentJob = null; $('launchBar').style.display = 'none';
+});
+</script>
 </body>
 </html>

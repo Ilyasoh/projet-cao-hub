@@ -1,0 +1,12 @@
+{
+  "run": [
+    {
+      "method": "shell.run",
+      "params": {
+        "message": [
+          "powershell -NoProfile -Command \"$exe=@((Join-Path $env:LOCALAPPDATA 'Programs\\CQ-editor\\CQ-editor.exe'),'C:\\Program Files\\CQ-editor\\CQ-editor.exe') | Where-Object { Test-Path $_ } | Select-Object -First 1; if($exe){Start-Process $exe}else{Write-Error 'CQ-editor introuvable'}\""
+        ]
+      }
+    }
+  ]
+}

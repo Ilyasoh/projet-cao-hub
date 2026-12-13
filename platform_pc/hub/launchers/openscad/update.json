@@ -1,0 +1,12 @@
+{
+  "run": [
+    {
+      "method": "shell.run",
+      "params": {
+        "message": [
+          "winget upgrade --id OpenSCAD.OpenSCAD -e --accept-package-agreements --accept-source-agreements --silent"
+        ]
+      }
+    }
+  ]
+}

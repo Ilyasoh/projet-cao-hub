@@ -1,0 +1,5 @@
+{
+  "title": "obdium",
+  "description": "Application desktop d'automatisation CAO/IA — installe et lance obdium.",
+  "links": [{ "text": "github.com/provrb/obdium", "href": "https://github.com/provrb/obdium" }]
+}

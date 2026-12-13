@@ -1,0 +1,12 @@
+{
+  "run": [
+    {
+      "method": "shell.run",
+      "params": {
+        "message": [
+          "powershell -NoProfile -Command \"$exe=Join-Path $env:LOCALAPPDATA 'Programs\\Mayo\\mayo.exe'; if(Test-Path $exe){Start-Process $exe}else{Write-Error 'Mayo introuvable'}\""
+        ]
+      }
+    }
+  ]
+}

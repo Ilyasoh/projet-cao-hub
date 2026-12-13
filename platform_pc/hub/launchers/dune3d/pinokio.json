@@ -1,0 +1,5 @@
+{
+  "title": "dune3d",
+  "description": "Modeleur parametrique 2D/3D (esquisses et solides) — installe et lance dune3d.",
+  "links": [{ "text": "dune3d.org", "href": "https://dune3d.org/" }]
+}

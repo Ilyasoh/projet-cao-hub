@@ -1,0 +1,12 @@
+{
+  "run": [
+    {
+      "method": "shell.run",
+      "params": {
+        "message": [
+          "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$ErrorActionPreference='Stop'; $z=Join-Path $env:TEMP 'openscad-snapshot.zip'; Invoke-WebRequest 'https://files.openscad.org/snapshots/OpenSCAD-2025.11.30-x86-64.zip' -OutFile $z; $p=Join-Path $env:LOCALAPPDATA 'Programs'; $d=Join-Path $p 'OpenSCAD'; if(Test-Path $d){Remove-Item $d -Recurse -Force}; Expand-Archive $z $p -Force; Rename-Item (Join-Path $p 'OpenSCAD-2025.11.30-x86-64') 'OpenSCAD'; Remove-Item $z -Force\""
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "run": [
+    {
+      "method": "shell.run",
+      "params": {
+        "message": [
+          "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$ErrorActionPreference='Stop'; $z=Join-Path $env:TEMP 'forgent3d-setup.exe'; Invoke-WebRequest 'https://github.com/forgent3d/forgent3d-desktop/releases/download/v0.8.0/Forgent3D.Setup.0.8.0.exe' -OutFile $z; $p=Start-Process $z -ArgumentList '/S' -Wait -PassThru; if($p.ExitCode -ne 0){throw ('setup code '+$p.ExitCode)}; Remove-Item $z -Force\""
+        ]
+      }
+    }
+  ]
+}

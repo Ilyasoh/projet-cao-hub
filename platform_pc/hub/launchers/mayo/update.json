@@ -1,0 +1,12 @@
+{
+  "run": [
+    {
+      "method": "shell.run",
+      "params": {
+        "message": [
+          "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$ErrorActionPreference='Stop'; $z=Join-Path $env:TEMP 'mayo.zip'; Invoke-WebRequest 'https://github.com/fougue/mayo/releases/download/v0.10.0/Mayo-0.10.0-win64-binaries.zip' -OutFile $z; $p=Join-Path $env:LOCALAPPDATA 'Programs'; $d=Join-Path $p 'Mayo'; if(Test-Path $d){Remove-Item $d -Recurse -Force}; & (Join-Path $env:SystemRoot 'System32\\tar.exe') -xf $z -C $p; Rename-Item (Join-Path $p 'Mayo-0.10.0-win64-binaries') 'Mayo'; Remove-Item $z -Force\""
+        ]
+      }
+    }
+  ]
+}

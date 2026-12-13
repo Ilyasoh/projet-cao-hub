@@ -9,7 +9,7 @@ a = Analysis(
     ['app.py'],
     pathex=[],
     binaries=[],
-    datas=[('static', 'static'), ('tools', 'tools')],
+    datas=[('static', 'static'), ('tools', 'tools'), ('macros', 'macros')],
     hiddenimports=hiddenimports,
     hookspath=[],
     hooksconfig={},

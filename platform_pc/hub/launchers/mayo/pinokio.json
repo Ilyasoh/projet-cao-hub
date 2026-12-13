@@ -1,0 +1,5 @@
+{
+  "title": "Mayo",
+  "description": "Visionneuse CAO 3D (STEP, IGES, STL, OBJ) — installe et lance Mayo.",
+  "links": [{ "text": "fougue/mayo", "href": "https://github.com/fougue/mayo" }]
+}

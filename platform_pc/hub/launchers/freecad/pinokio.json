@@ -1,0 +1,5 @@
+{
+  "title": "FreeCAD",
+  "description": "Modeleur parametrique 3D libre — installe et lance FreeCAD.",
+  "links": [{ "text": "freecad.org", "href": "https://www.freecad.org/" }]
+}

@@ -1,0 +1,12 @@
+{
+  "run": [
+    {
+      "method": "shell.run",
+      "params": {
+        "message": [
+          "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$ErrorActionPreference='Stop'; $z=Join-Path $env:TEMP 'cqeditor.zip'; Invoke-WebRequest 'https://github.com/CadQuery/CQ-editor/releases/download/0.7.0/CQ-editor-windows-x86_64.exe.zip' -OutFile $z; $t=Join-Path $env:LOCALAPPDATA 'Programs\\CQ-editor'; if(Test-Path $t){Remove-Item $t -Recurse -Force}; New-Item -ItemType Directory -Path $t -Force | Out-Null; Expand-Archive $z $t -Force; Remove-Item $z -Force\""
+        ]
+      }
+    }
+  ]
+}

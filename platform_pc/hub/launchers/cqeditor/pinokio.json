@@ -1,0 +1,5 @@
+{
+  "title": "CQ-editor",
+  "description": "IDE CadQuery (CAD par code Python) — installe et lance CQ-editor.",
+  "links": [{ "text": "cadquery.github.io", "href": "https://cadquery.github.io/" }]
+}

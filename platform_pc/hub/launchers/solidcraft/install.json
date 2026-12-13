@@ -1,0 +1,12 @@
+{
+  "run": [
+    {
+      "method": "shell.run",
+      "params": {
+        "message": [
+          "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$ErrorActionPreference='Stop'; $z=Join-Path $env:TEMP 'solidcraft.zip'; Invoke-WebRequest 'https://github.com/tangency-labs/solidcraft/releases/download/v0.61.0/solidcraft-0.61.0-windows-x64-portable.zip' -OutFile $z; $p=Join-Path $env:LOCALAPPDATA 'Programs'; $t=Join-Path $p 'solidcraft'; if(Test-Path $t){Remove-Item $t -Recurse -Force}; Expand-Archive $z (Join-Path $p '_solidcraft_tmp') -Force; $inner=Get-ChildItem (Join-Path $p '_solidcraft_tmp') | Select-Object -First 1; if($inner.PSIsContainer){Move-Item $inner.FullName $t; Remove-Item (Join-Path $p '_solidcraft_tmp') -Recurse -Force}else{Move-Item (Join-Path $p '_solidcraft_tmp') $t}; Remove-Item $z -Force\""
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "run": [
+    {
+      "method": "shell.run",
+      "params": {
+        "message": [
+          "curl -L -o \"%TEMP%\\librecad-setup.exe\" https://github.com/LibreCAD/LibreCAD/releases/download/v2.2.1.6/LibreCAD-v2.2.1.6-win64-msvc.exe && \"%TEMP%\\librecad-setup.exe\" /S /D=%LOCALAPPDATA%\\Programs\\LibreCAD && del \"%TEMP%\\librecad-setup.exe\""
+        ]
+      }
+    }
+  ]
+}

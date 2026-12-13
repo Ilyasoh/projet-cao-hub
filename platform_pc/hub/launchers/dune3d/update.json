@@ -1,0 +1,12 @@
+{
+  "run": [
+    {
+      "method": "shell.run",
+      "params": {
+        "message": [
+          "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$ErrorActionPreference='Stop'; $z=Join-Path $env:TEMP 'dune3d.msi'; Invoke-WebRequest 'https://github.com/dune3d/dune3d/releases/download/v1.4.0/dune3d-1.4.0-x64.msi' -OutFile $z; $d=Join-Path $env:LOCALAPPDATA 'Programs\\dune3d'; $p=Start-Process msiexec.exe -ArgumentList '/i', $z, '/qn', 'ALLUSERS=2', 'MSIINSTALLPERUSER=1', ('INSTALLDIR='+$d) -Wait -PassThru; if($p.ExitCode -ne 0){throw ('msiexec code '+$p.ExitCode)}; Remove-Item $z -Force\""
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "run": [
+    {
+      "method": "shell.run",
+      "params": {
+        "message": [
+          "mkdir \"%LOCALAPPDATA%\\Programs\\SolveSpace\" 2>nul & curl -L -o \"%LOCALAPPDATA%\\Programs\\SolveSpace\\solvespace.exe\" https://github.com/solvespace/solvespace/releases/download/v3.3/solvespace_x64.exe"
+        ]
+      }
+    }
+  ]
+}

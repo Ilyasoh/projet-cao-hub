@@ -14,3 +14,8 @@ logs/
 # Build exe PyInstaller
 dist/
 build/
+# Node / artefacts locaux
+**/node_modules/
+platform_pc/Unnamed
+~$*
+.playwright-mcp/

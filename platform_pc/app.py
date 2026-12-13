@@ -23,6 +23,7 @@ import uuid
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Literal
 
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response
@@ -30,6 +31,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import advanced_plm
+import hub_launcher
 
 if getattr(sys, "frozen", False):
     BASE = Path(sys.executable).resolve().parent
@@ -177,6 +179,16 @@ def ensure_platform_tables(con):
           solver TEXT DEFAULT 'calculix', status TEXT DEFAULT 'cree',
           result_json TEXT DEFAULT '{}', created_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS schema_meta (key TEXT PRIMARY KEY, value TEXT);
+        CREATE TABLE IF NOT EXISTS launch_jobs (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          repo_id INTEGER NOT NULL REFERENCES repos(id),
+          action TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'queued',
+          pid INTEGER,
+          log_path TEXT,
+          message TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS idx_parts_project ON parts(project_id);
         CREATE INDEX IF NOT EXISTS idx_docs_project ON documents(project_id);
         CREATE INDEX IF NOT EXISTS idx_docs_part ON documents(part_id);
@@ -191,6 +203,7 @@ def ensure_platform_tables(con):
     _add_column(con, "parts", "status", "TEXT DEFAULT 'brouillon'")
     _add_column(con, "parts", "updated_at", "TEXT")
     _add_column(con, "revisions", "geometry_json", "TEXT DEFAULT '{}'")
+    _add_column(con, "repos", "runnable_kind", "TEXT")
     con.execute(
         "INSERT INTO schema_meta(key,value) VALUES('schema_version',?) "
         "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
@@ -224,6 +237,9 @@ def startup():
         con.commit()
     finally:
         con.close()
+    stale = hub_launcher.fail_stale_jobs(DB_PATH)
+    if stale:
+        logger.warning("Jobs orphelins marques failed: %s", stale)
 
 
 def row_to_dict(r):
@@ -297,22 +313,198 @@ def categories():
         con.close()
 
 
+RUNNABLE_KIND = Literal["gui", "web", "cli", "mcp", "lib", "plugin", "data", "resource"]
+
+
 @app.get("/api/repos")
 def repos(category: str | None = Query(default=None), search: str | None = Query(default=None),
+          kind: RUNNABLE_KIND | None = Query(default=None),
           limit: int = Query(default=200, ge=1, le=500), offset: int = Query(default=0, ge=0)):
     con = get_db()
     try:
         sql = ("SELECT id, full_name, html_url, description, language, stars, forks,"
-               " license_spdx, pushed_at, category_code FROM repos WHERE 1=1")
+               " license_spdx, pushed_at, category_code, runnable_kind FROM repos WHERE 1=1")
         args = []
         if category:
             sql += " AND category_code = ?"; args.append(category)
+        if kind:
+            sql += " AND runnable_kind = ?"; args.append(kind)
         if search:
             sql += " AND (full_name LIKE ? OR description LIKE ?)"; args += [f"%{search}%", f"%{search}%"]
         sql += " ORDER BY category_code, stars DESC LIMIT ? OFFSET ?"; args += [limit, offset]
-        return [dict(r) for r in con.execute(sql, args).fetchall()]
+        rows = [dict(r) for r in con.execute(sql, args).fetchall()]
+        for r in rows:
+            r["launchable"] = hub_launcher.is_launchable(r)
+            if r["launchable"]:
+                r["integration"] = None
+                r["block_reason"] = None
+            else:
+                r["integration"] = hub_launcher.integration_info(r)
+                r["block_reason"] = hub_launcher.launch_blocked_reason(r)
+        return rows
     finally:
         con.close()
+
+
+@app.post("/api/repos/{repo_id}/launch", status_code=202)
+def launch_repo(repo_id: int):
+    con = get_db()
+    try:
+        ensure_platform_tables(con)
+        row = con.execute("SELECT * FROM repos WHERE id=?", (repo_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "Repo inconnu")
+        repo = dict(row)
+    finally:
+        con.close()
+    if not hub_launcher.is_launchable(repo):
+        raise HTTPException(409, hub_launcher.launch_blocked_reason(repo))
+    job_id = hub_launcher.start_job(DB_PATH, repo, STORAGE)
+    return {"job_id": job_id}
+
+
+@app.post("/api/repos/{repo_id}/integrate")
+def integrate_repo(repo_id: int):
+    con = get_db()
+    try:
+        ensure_platform_tables(con)
+        row = con.execute("SELECT * FROM repos WHERE id=?", (repo_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "Repo inconnu")
+        repo = dict(row)
+    finally:
+        con.close()
+    if hub_launcher.is_launchable(repo):
+        raise HTTPException(409, "Deja lancable en 1 clic")
+    info = hub_launcher.integration_info(repo)
+    if info["mode"] == "doc":
+        return {
+            "mode": "doc",
+            "label": info["label"],
+            "unlock": info["unlock"],
+            "reason": hub_launcher.launch_blocked_reason(repo),
+        }
+    job_id = hub_launcher.start_integration_job(DB_PATH, repo, STORAGE)
+    return {"job_id": job_id, "mode": info["mode"]}
+
+
+@app.get("/api/launch/jobs/{job_id}")
+def launch_job_status(job_id: int):
+    job = hub_launcher.get_job(DB_PATH, job_id)
+    if not job:
+        raise HTTPException(404, "Job inconnu")
+    job["log_tail"] = hub_launcher.tail_log(job.get("log_path"))
+    con = get_db()
+    try:
+        row = con.execute(
+            "SELECT full_name FROM repos WHERE id=?", (job["repo_id"],)
+        ).fetchone()
+    finally:
+        con.close()
+    recipe = hub_launcher.RECIPES.get(row["full_name"]) if row else None
+    if recipe and recipe.get("kind") == "web" and hub_launcher.web_dist(STORAGE, recipe["app"]):
+        spec = hub_launcher.WEB_APPS.get(recipe["app"], {})
+        if spec.get("mount"):
+            job["web_url"] = spec["mount"] + "/"
+        else:
+            job["web_url"] = f"/webapp/{job['repo_id']}/index.html"
+    return job
+
+
+@app.get("/webapp/{repo_id}")
+def webapp_root(repo_id: int):
+    return webapp_file(repo_id, "index.html")
+
+
+@app.get("/webapp/{repo_id}/{subpath:path}")
+def webapp_file(repo_id: int, subpath: str):
+    con = get_db()
+    try:
+        row = con.execute(
+            "SELECT full_name FROM repos WHERE id=?", (repo_id,)
+        ).fetchone()
+    finally:
+        con.close()
+    recipe = hub_launcher.RECIPES.get(row["full_name"]) if row else None
+    if not recipe or recipe.get("kind") != "web":
+        raise HTTPException(404, "Application web inconnue")
+    dist = hub_launcher.web_dist(STORAGE, recipe["app"])
+    if not dist:
+        raise HTTPException(409, "Build web absent: lancer le repo d'abord")
+    target = (dist / subpath).resolve()
+    if not target.is_relative_to(dist.resolve()):
+        raise HTTPException(404, "Chemin invalide")
+    if target.is_dir():
+        target = target / "index.html"
+    if not target.exists():
+        raise HTTPException(404, "Fichier introuvable")
+    return FileResponse(target)
+
+
+def _make_mount_handler(app_name, entry):
+    def handler(subpath: str = ""):
+        dist = hub_launcher.web_dist(STORAGE, app_name)
+        if not dist:
+            raise HTTPException(409, "Build web absent: lancer le repo d'abord")
+        root = dist.resolve()
+        target = (dist / (subpath or entry)).resolve()
+        if not target.is_relative_to(root):
+            raise HTTPException(404, "Chemin invalide")
+        if target.is_dir():
+            target = target / entry
+        if not target.exists() and "." not in Path(subpath).name:
+            target = root / entry
+        if not target.exists():
+            raise HTTPException(404, "Fichier introuvable")
+        return FileResponse(target)
+    return handler
+
+
+for _app, _spec in hub_launcher.WEB_APPS.items():
+    _mount = _spec.get("mount")
+    if not _mount:
+        continue
+    _handler = _make_mount_handler(_app, _spec.get("entry", "index.html"))
+    app.add_api_route(_mount, _handler, methods=["GET"])
+    app.add_api_route(_mount + "/{subpath:path}", _handler, methods=["GET"])
+
+
+@app.get("/videos.json")
+def videos_json():
+    for app in hub_launcher.WEB_APPS:
+        dist = hub_launcher.web_dist(STORAGE, app)
+        if dist and (dist / "videos.json").exists():
+            return FileResponse(dist / "videos.json")
+    raise HTTPException(404, "Fichier introuvable")
+
+
+@app.post("/api/launch/jobs/{job_id}/stop")
+def launch_job_stop(job_id: int):
+    try:
+        hub_launcher.stop_job(DB_PATH, job_id)
+    except KeyError:
+        raise HTTPException(404, "Job inconnu")
+    except ValueError as exc:
+        raise HTTPException(409, str(exc))
+    return {"status": "stopped"}
+
+
+@app.get("/api/hub/cache")
+def hub_cache_info():
+    return hub_launcher.cache_info(STORAGE)
+
+
+@app.post("/api/hub/cache/clear")
+def hub_cache_clear():
+    con = get_db()
+    try:
+        ensure_platform_tables(con)
+    finally:
+        con.close()
+    try:
+        return hub_launcher.clear_cache(STORAGE, DB_PATH)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc))
 
 
 @app.get("/api/search")
@@ -1676,6 +1868,11 @@ async def import_kicad(project_id: int, file: UploadFile = File(...)):
 @app.get("/")
 def index():
     return FileResponse(STATIC / "index.html")
+
+
+@app.get("/dashboard")
+def dashboard():
+    return FileResponse(STATIC / "dashboard.html")
 
 
 if STATIC.exists():

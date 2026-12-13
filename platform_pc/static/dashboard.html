@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Projet CAO — Tableau de bord</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Segoe UI, Arial, sans-serif; background:#15181d; color:#e8ecf1; }
+  header { background:#1f4e79; padding:10px 16px; display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:17px; margin:0; letter-spacing:.5px; }
+  header a.back { background:#2c6a9e; color:#fff; padding:6px 10px; border-radius:6px; text-decoration:none; font-size:12px; }
+  header .stats { font-size:12px; opacity:.9; }
+  main { padding:14px 16px 90px; max-width:1280px; margin:0 auto; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px; margin-bottom:14px; }
+  .kpi { background:#1b1f26; border:1px solid #333; border-radius:8px; padding:12px; }
+  .kpi .num { font-size:24px; font-weight:600; }
+  .kpi .lbl { font-size:12px; color:#8a94a6; margin-top:2px; }
+  .kpi.ok .num { color:#6fe0a0; }
+  .kpi.warn .num { color:#f0c674; }
+  section { background:#1b1f26; border:1px solid #333; border-radius:8px; padding:12px; margin-bottom:14px; }
+  section h2 { font-size:15px; margin:0 0 4px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  section h2 .count { font-size:12px; background:#2b3a4a; color:#cfe3f5; border-radius:10px; padding:1px 8px; font-weight:400; }
+  section.good h2 { color:#6fe0a0; }
+  section.install h2 { color:#f0c674; }
+  .note { font-size:12px; color:#8a94a6; margin:2px 0 10px; }
+  .filters { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
+  .filters input { padding:7px; background:#0d1015; color:#e8ecf1; border:1px solid #3a4353; border-radius:6px; min-width:260px; }
+  .tablewrap { max-height:420px; overflow:auto; }
+  table { width:100%; border-collapse:collapse; font-size:12px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid #2b323d; vertical-align:top; }
+  th { color:#9fc7e8; position:sticky; top:0; background:#1b1f26; }
+  td.desc { max-width:360px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  a { color:#7db8e8; }
+  .muted { color:#8a94a6; font-size:11px; }
+  .badge { display:inline-block; padding:1px 7px; border-radius:10px; font-size:11px; background:#2b3a4a; color:#cfe3f5; white-space:nowrap; }
+  .badge.gui { background:#1f4e79; } .badge.web { background:#2d6a4f; } .badge.cli { background:#5c4d7d; }
+  .badge.mcp { background:#8a5a1f; } .badge.lib { background:#2b4d6f; } .badge.plugin { background:#6f2b4d; }
+  .badge.data { background:#4d6f2b; } .badge.resource { background:#4a4a4a; }
+  .badge.mode-doc { background:#4a4a4a; color:#d8d8d8; }
+  .badge.mode-skills { background:#5c4d7d; color:#e6ddf5; }
+  .badge.mode-mcp { background:#8a5a1f; color:#f7e6cf; }
+  button { padding:5px 10px; border:0; border-radius:6px; cursor:pointer; font-size:12px; }
+  button.launch { background:#1d6b3f; color:#d8f5e3; }
+  button.install { background:#8a5a1f; color:#f7e6cf; }
+  button:disabled { opacity:.5; cursor:default; }
+  #jobBar { display:none; position:fixed; left:0; right:0; bottom:0; z-index:60; background:#10151c; border-top:2px solid #1f6fb2; padding:10px 14px; box-shadow:0 -6px 18px rgba(0,0,0,.5); }
+  #jobBar .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  #jobLog { max-height:120px; overflow:auto; background:#0d1015; border:1px solid #333; padding:8px; margin:8px 0 0; font-size:11px; white-space:pre-wrap; }
+</style>
+</head>
+<body>
+<header>
+  <a class="back" href="/">← Plateforme</a>
+  <h1>TABLEAU DE BORD</h1>
+  <span class="stats" id="health">Connexion…</span>
+</header>
+
+<main>
+  <div class="kpis">
+    <div class="kpi"><div class="num" id="kTotal">—</div><div class="lbl">repos au catalogue</div></div>
+    <div class="kpi ok"><div class="num" id="kWorking">—</div><div class="lbl">fonctionnent en 1 clic</div></div>
+    <div class="kpi warn"><div class="num" id="kInstall">—</div><div class="lbl">demandent une installation</div></div>
+    <div class="kpi"><div class="num" id="kStars">—</div><div class="lbl">stars cumulees</div></div>
+    <div class="kpi"><div class="num" id="kProjects">—</div><div class="lbl">projet(s) CAO local(aux)</div></div>
+  </div>
+
+  <section class="good">
+    <h2>✅ Fonctionnent en 1 clic <span class="count" id="cntWorking">—</span></h2>
+    <p class="note">Lancement direct depuis cette page : le hub installe si besoin, demarre l'app et l'ouvre dans le navigateur.</p>
+    <div class="filters"><input id="searchWorking" type="search" placeholder="Filtrer (nom, categorie, description)…"></div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Cat</th><th>Type</th><th>Repo</th><th>Stars</th><th>Langage</th><th>Description</th><th></th></tr></thead>
+        <tbody id="rowsWorking"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="install">
+    <h2>🛠 Demandent une installation <span class="count" id="cntInstall">—</span></h2>
+    <p class="note" id="installNote">Motif verifie et condition de deverrouillage affiches pour chaque repo — rien n'est promis sans preuve.</p>
+    <div class="filters"><input id="searchInstall" type="search" placeholder="Filtrer (nom, categorie, motif)…"></div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Cat</th><th>Type</th><th>Repo</th><th>Mode</th><th>Blocage verifie</th><th>Deverrouillage</th><th></th></tr></thead>
+        <tbody id="rowsInstall"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<div id="jobBar">
+  <div class="row">
+    <strong id="jobTitle">—</strong>
+    <span id="jobStatus" class="badge">—</span>
+    <span id="jobMsg" class="muted"></span>
+    <button id="jobOpen" style="display:none">Ouvrir l'app</button>
+    <button id="jobStop">Arreter</button>
+    <button id="jobClose">Fermer</button>
+  </div>
+  <pre id="jobLog" style="display:none"></pre>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const KIND_LABEL = {gui:'GUI', web:'Web', cli:'CLI', mcp:'MCP', lib:'Bibliotheque', plugin:'Plugin', data:'Donnees', resource:'Ressource'};
+const MODE_LABEL = {doc:'FICHE', skills:'SKILL', mcp:'MCP'};
+const STATUS_LABEL = {queued:'En attente', installing:'Installation…', starting:'Demarrage…', succeeded:'OK', failed:'Echec', stopped:'Arrete'};
+const REPOS = {};
+let timer = null, job = null, opened = null;
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+async function getJSON(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(url + ' -> ' + r.status);
+  return r.json();
+}
+
+async function errText(r) {
+  try { const j = await r.json(); return j.detail || JSON.stringify(j); }
+  catch (e) { return r.status + ' ' + r.statusText; }
+}
+
+function rowWorking(r) {
+  return '<tr data-search="' + esc((r.full_name + ' ' + (r.description || '') + ' ' + r.category_code).toLowerCase()) + '">' +
+    '<td>' + esc(r.category_code) + '</td>' +
+    '<td><span class="badge ' + esc(r.runnable_kind) + '">' + esc(KIND_LABEL[r.runnable_kind] || r.runnable_kind) + '</span></td>' +
+    '<td>' + esc(r.full_name) + ' <a href="' + esc(r.html_url) + '" target="_blank">&#8599;</a></td>' +
+    '<td>' + esc(r.stars) + '</td><td>' + esc(r.language || '-') + '</td>' +
+    '<td class="desc" title="' + esc(r.description || '') + '">' + esc((r.description || '').slice(0, 110)) + '</td>' +
+    '<td><button class="launch" data-launch="' + esc(r.id) + '">Lancer</button></td></tr>';
+}
+
+function rowInstall(r) {
+  const int = r.integration || {};
+  const mode = int.mode || 'doc';
+  const action = (mode === 'skills' || mode === 'mcp')
+    ? '<button class="install" data-install="' + esc(r.id) + '">Installer</button>'
+    : '<a href="' + esc(r.html_url) + '" target="_blank">GitHub &#8599;</a>';
+  return '<tr data-search="' + esc((r.full_name + ' ' + (r.description || '') + ' ' + (r.block_reason || '') + ' ' + r.category_code).toLowerCase()) + '">' +
+    '<td>' + esc(r.category_code) + '</td>' +
+    '<td><span class="badge ' + esc(r.runnable_kind) + '">' + esc(KIND_LABEL[r.runnable_kind] || r.runnable_kind) + '</span></td>' +
+    '<td>' + esc(r.full_name) + ' <a href="' + esc(r.html_url) + '" target="_blank">&#8599;</a></td>' +
+    '<td><span class="badge mode-' + esc(mode) + '" title="' + esc(int.label || '') + '">' + esc(MODE_LABEL[mode] || mode) + '</span></td>' +
+    '<td>' + esc(r.block_reason || '—') + '</td>' +
+    '<td>' + esc(int.unlock || '—') + '</td>' +
+    '<td>' + action + '</td></tr>';
+}
+
+function applyFilter(inputId, bodyId) {
+  const q = $(inputId).value.trim().toLowerCase();
+  $(bodyId).querySelectorAll('tr').forEach(tr => {
+    tr.style.display = !q || tr.dataset.search.includes(q) ? '' : 'none';
+  });
+}
+
+function showJob(title, status, message) {
+  $('jobBar').style.display = 'block';
+  $('jobTitle').textContent = title;
+  $('jobStatus').textContent = STATUS_LABEL[status] || status;
+  $('jobMsg').textContent = message || '';
+}
+
+function pollJob() {
+  clearTimeout(timer);
+  if (!job) return;
+  const id = job;
+  getJSON('/api/launch/jobs/' + id).then(j => {
+    showJob($('jobTitle').textContent, j.status, j.message || '');
+    $('jobLog').style.display = j.log_tail ? 'block' : 'none';
+    $('jobLog').textContent = j.log_tail || '';
+    $('jobLog').scrollTop = $('jobLog').scrollHeight;
+    if (j.status === 'succeeded' && j.web_url) {
+      $('jobOpen').style.display = 'inline-block';
+      $('jobOpen').dataset.url = j.web_url;
+      if (opened !== id) { opened = id; window.open(j.web_url, '_blank'); }
+    } else {
+      $('jobOpen').style.display = 'none';
+    }
+    if (!['succeeded', 'failed', 'stopped'].includes(j.status)) timer = setTimeout(pollJob, 1000);
+  }).catch(e => showJob($('jobTitle').textContent, 'failed', e.message));
+}
+
+document.addEventListener('click', async ev => {
+  const bt = ev.target.closest('button[data-launch], button[data-install]');
+  if (!bt) return;
+  const repo = REPOS[bt.dataset.launch || bt.dataset.install];
+  if (!repo) return;
+  bt.disabled = true;
+  try {
+    const isLaunch = bt.dataset.launch != null;
+    const r = await fetch('/api/repos/' + repo.id + (isLaunch ? '/launch' : '/integrate'), { method: 'POST' });
+    if (!r.ok) { showJob(repo.full_name, 'failed', await errText(r)); return; }
+    const data = await r.json();
+    if (!data.job_id) { showJob(repo.full_name, 'succeeded', data.unlock || 'Fiche'); return; }
+    job = data.job_id;
+    opened = null;
+    $('jobLog').textContent = '';
+    showJob(repo.full_name, 'queued', '');
+    pollJob();
+  } catch (e) {
+    showJob(repo.full_name, 'failed', e.message);
+  } finally {
+    bt.disabled = false;
+  }
+});
+
+$('searchWorking').addEventListener('input', () => applyFilter('searchWorking', 'rowsWorking'));
+$('searchInstall').addEventListener('input', () => applyFilter('searchInstall', 'rowsInstall'));
+$('jobStop').addEventListener('click', async () => {
+  if (job) await fetch('/api/launch/jobs/' + job + '/stop', { method: 'POST' });
+  pollJob();
+});
+$('jobOpen').addEventListener('click', () => {
+  if ($('jobOpen').dataset.url) window.open($('jobOpen').dataset.url, '_blank');
+});
+$('jobClose').addEventListener('click', () => {
+  clearTimeout(timer); job = null; $('jobBar').style.display = 'none';
+});
+
+(async () => {
+  try {
+    const [health, stats, rows] = await Promise.all([
+      getJSON('/api/health'), getJSON('/api/stats'), getJSON('/api/repos?limit=500')
+    ]);
+    $('health').textContent = 'Hub local actif — ' + health.repos + ' repos (schema v' + health.schema_version + ')';
+    const working = rows.filter(r => r.launchable);
+    const install = rows.filter(r => !r.launchable);
+    rows.forEach(r => { REPOS[r.id] = r; });
+    $('kTotal').textContent = rows.length;
+    $('kWorking').textContent = working.length;
+    $('kInstall').textContent = install.length;
+    $('kStars').textContent = stats.total_stars.toLocaleString('fr-FR');
+    $('kProjects').textContent = stats.projects;
+    $('cntWorking').textContent = working.length + ' repos';
+    $('cntInstall').textContent = install.length + ' repos';
+    $('rowsWorking').innerHTML = working.map(rowWorking).join('');
+    $('rowsInstall').innerHTML = install.map(rowInstall).join('');
+    const byMode = {};
+    install.forEach(r => { const m = (r.integration || {}).mode || 'doc'; byMode[m] = (byMode[m] || 0) + 1; });
+    $('installNote').textContent = (byMode.doc || 0) + ' fiche(s) verifiee(s) sans installation possible sur ce PC, ' +
+      (byMode.skills || 0) + ' skill(s) a copier dans ~/.qoder/skills, ' +
+      (byMode.mcp || 0) + ' config(s) MCP (hote CAD requis). Motif verifie et deverrouillage affiches pour chaque repo.';
+  } catch (e) {
+    $('health').textContent = 'Erreur de connexion au hub local: ' + e.message;
+  }
+})();
+</script>
+</body>
+</html>

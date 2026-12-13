@@ -1,0 +1,12 @@
+{
+  "run": [
+    {
+      "method": "shell.run",
+      "params": {
+        "message": [
+          "powershell -NoProfile -Command \"$exe=Join-Path $env:LOCALAPPDATA 'Programs\\OpenCADStudio\\OpenCADStudio.exe'; if(Test-Path $exe){Start-Process $exe}else{Write-Error 'OpenCADStudio introuvable'}\""
+        ]
+      }
+    }
+  ]
+}

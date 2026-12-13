@@ -1,0 +1,5 @@
+{
+  "title": "Mitcad",
+  "description": "Modeleur CAO parametrique — installe et lance Mitcad.",
+  "links": [{ "text": "github.com/mitcad/Mitcad", "href": "https://github.com/mitcad/Mitcad" }]
+}

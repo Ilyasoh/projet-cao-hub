@@ -1,0 +1,5 @@
+{
+  "title": "OpenSCAD",
+  "description": "The Programmer's Solid 3D CAD Modeller — installe et lance OpenSCAD.",
+  "links": [{ "text": "openscad.org", "href": "https://openscad.org/" }]
+}

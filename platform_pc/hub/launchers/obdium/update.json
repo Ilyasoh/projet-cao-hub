@@ -1,0 +1,12 @@
+{
+  "run": [
+    {
+      "method": "shell.run",
+      "params": {
+        "message": [
+          "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$ErrorActionPreference='Stop'; $z=Join-Path $env:TEMP 'obdium.msi'; Invoke-WebRequest 'https://github.com/provrb/obdium/releases/download/v1.6.0/obdium_1.6.0_x64_en-US.msi' -OutFile $z; $p=Start-Process msiexec.exe -ArgumentList '/i', $z, '/qn', 'ALLUSERS=2', 'MSIINSTALLPERUSER=1' -Wait -PassThru; if($p.ExitCode -ne 0){throw ('msiexec code '+$p.ExitCode)}; Remove-Item $z -Force\""
+        ]
+      }
+    }
+  ]
+}
