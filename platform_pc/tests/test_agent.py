@@ -58,6 +58,24 @@ def test_run_agent_unknown_tool_feeds_error_back(monkeypatch):
     assert "inconnu" in seen[1]
 
 
+def test_draw_rectangle_posts_to_freecad(monkeypatch):
+    posted = {}
+
+    def fake_http(method, path, json_body=None):
+        posted["method"], posted["path"], posted["body"] = method, path, json_body
+        return {"document": "rect.FCStd", "opened": True}
+
+    monkeypatch.setattr(agent, "http_json", fake_http)
+    result = agent.draw_rectangle({"length": 100, "width": 50})
+
+    assert posted["method"] == "POST"
+    assert posted["path"] == "/api/freecad/draw"
+    assert posted["body"]["length"] == 100
+    assert posted["body"]["width"] == 50
+    assert posted["body"]["open"] is True
+    assert result["opened"] is True
+
+
 def test_launch_repo_picks_best_match(monkeypatch):
     posted = {}
 

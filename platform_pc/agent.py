@@ -31,12 +31,14 @@ Outils (args) :
 - create_project {"name": "..."} : cree un projet.
 - create_part {"project": "nom ou id", "name": "..."} : ajoute une piece.
 - generate_part {"project": "...", "part_name": "...", "prompt": "..."} : genere un STEP/STL via le flux CAO.
+- draw_rectangle {"length": 80, "width": 40, "name": "...", "open": true} : dessine un rectangle dans FreeCAD et l'ouvre.
 - list_macros {} : macros disponibles.
 - run_macro {"project": "...", "macro": "...", "params": {}} : execute une macro PLM.
 - bom_explosion {"project": "..."} : explosion BOM multi-niveaux.
 - where_used {"part_id": N} : ou la piece est utilisee.
 
 Regles : une action par etape, attends le resultat avant la suivante.
+Dessin FreeCAD : seul le rectangle est supporte ; pour une autre forme, dis-le clairement.
 N'invente jamais un resultat ; si un outil echoue, corrige ou explique.
 Termine toujours par {"action": "final", ...}."""
 
@@ -170,6 +172,16 @@ def generate_part(args):
             "result": result}
 
 
+def draw_rectangle(args):
+    body = {
+        "length": float(args.get("length") or 80),
+        "width": float(args.get("width") or 40),
+        "name": str(args.get("name") or ""),
+        "open": bool(args.get("open", True)),
+    }
+    return http_json("POST", "/api/freecad/draw", body)
+
+
 def list_macros(args):
     return http_json("GET", "/api/macros")
 
@@ -206,6 +218,7 @@ TOOLS = {
     "create_project": create_project,
     "create_part": create_part,
     "generate_part": generate_part,
+    "draw_rectangle": draw_rectangle,
     "list_macros": list_macros,
     "run_macro": run_macro,
     "bom_explosion": bom_explosion,

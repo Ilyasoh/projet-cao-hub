@@ -3,7 +3,7 @@
 ; Build : tools\build_installer.bat  -> platform_pc\dist\ProjetCAO_Setup.exe
 
 #define MyAppName "Projet CAO"
-#define MyAppVersion "0.3.0"
+#define MyAppVersion "0.3.1"
 #define MyAppExeName "ProjetCAO.exe"
 
 [Setup]

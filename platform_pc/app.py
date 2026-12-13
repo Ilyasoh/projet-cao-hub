@@ -32,6 +32,7 @@ from pydantic import BaseModel
 
 import advanced_plm
 import agent
+import freecad_bridge
 import hub_launcher
 
 if getattr(sys, "frozen", False):
@@ -1886,6 +1887,7 @@ if STATIC.exists():
 
 advanced_plm.register_routes(app)
 agent.register_routes(app)
+freecad_bridge.register_routes(app)
 
 
 if __name__ == "__main__":

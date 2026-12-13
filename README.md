@@ -21,9 +21,10 @@ paramétrique, un **PLM** et des outils d'ingénierie.
   import DBC (CAN), import KiCad (ECAD), assistant IA à validation tracée,
   macros JSON + CLI.
 - **Agent local** (`/agent`) : chat en français qui agit réellement — cherche et
-  lance un repo, crée projet/pièce, génère un STEP, lit le PLM, exécute une
-  macro. Moteur Ollama local par défaut, API OpenAI optionnelle.
-- **Qualité** : 84 tests passés, 2 skippés (pytest).
+  lance un repo, crée projet/pièce, génère un STEP, **dessine un rectangle
+  dans FreeCAD et l'ouvre**, lit le PLM, exécute une macro. Moteur Ollama
+  local par défaut, API OpenAI optionnelle.
+- **Qualité** : 90 tests passés, 2 skippés (pytest).
 
 ## Installation (Windows, sans droits admin)
 
@@ -40,12 +41,12 @@ Depuis la page **Releases** :
 
 La base livrée est seedée : catalogue seul, sans données personnelles.
 
-### Empreintes SHA-256 (v0.3.0)
+### Empreintes SHA-256 (v0.3.1)
 
 | Fichier | SHA-256 |
 |---|---|
-| `ProjetCAO_Setup.exe` | `fd6505eafcb598f060a2216880b43aae81c2ebf036c4eeffde5dfdeebd49a698` |
-| `ProjetCAO_portable.zip` | `bfa54750dd84bfc595c4a95b9b92ca8f0fe1095ad71fa6ff74b4ba12f147b7e1` |
+| `ProjetCAO_Setup.exe` | `bc23a5f5f1496370ff09d452b329d4a8da8dae65956a6790ecb3abed5be85e2f` |
+| `ProjetCAO_portable.zip` | `a62cd7abeb094fba001deb7064132b31445508153855c645af5e4d0abd9d1e34` |
 
 ## Utilisation
 
@@ -68,7 +69,8 @@ L'agent nécessite un moteur LLM **local** (aucune donnée envoyée) ou une clé
 
 Outils exposés à l'agent (liste blanche, appels HTTP internes uniquement) :
 stats, recherche/lancement de repo, projets, pièces, génération CAO, macros,
-BOM, where-used. Aucun accès shell.
+BOM, where-used, et **dessin FreeCAD** (`draw_rectangle` : crée une esquisse
+et l'ouvre dans FreeCAD s'il est installé). Aucun accès shell.
 
 ## Limites assumées
 
@@ -86,7 +88,7 @@ BOM, where-used. Aucun accès shell.
 cd platform_pc
 pip install -r requirements.txt
 python -m uvicorn app:app --host 127.0.0.1 --port 8765
-python -m pytest        # 84 passed, 2 skipped
+python -m pytest        # 90 passed, 2 skipped
 ```
 
 Reconstruction des livrables : `python tools/make_dist.py --build` puis
