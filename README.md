@@ -20,7 +20,10 @@ paramétrique, un **PLM** et des outils d'ingénierie.
 - **Ingénierie** : FEM/CFD en jobs d'arrière-plan (selon solveurs installés),
   import DBC (CAN), import KiCad (ECAD), assistant IA à validation tracée,
   macros JSON + CLI.
-- **Qualité** : 75 tests passés, 2 skippés (pytest).
+- **Agent local** (`/agent`) : chat en français qui agit réellement — cherche et
+  lance un repo, crée projet/pièce, génère un STEP, lit le PLM, exécute une
+  macro. Moteur Ollama local par défaut, API OpenAI optionnelle.
+- **Qualité** : 84 tests passés, 2 skippés (pytest).
 
 ## Installation (Windows, sans droits admin)
 
@@ -37,18 +40,35 @@ Depuis la page **Releases** :
 
 La base livrée est seedée : catalogue seul, sans données personnelles.
 
-### Empreintes SHA-256 (v0.2.0)
+### Empreintes SHA-256 (v0.3.0)
 
 | Fichier | SHA-256 |
 |---|---|
-| `ProjetCAO_Setup.exe` | `77f70aa515bf4319339b677c74b0653fc715f724a9f101990bb419695f72838f` |
-| `ProjetCAO_portable.zip` | `2d0b7edb5863efdf07a8df7c9ca226a42be944554df0cfe51f21a013d0ee3336` |
+| `ProjetCAO_Setup.exe` | `4f3ad97c2d57e22f38aac72061532b0d3949e07dcfbfed0a9c436d1bd480eda5` |
+| `ProjetCAO_portable.zip` | `c17df83bb8adf354a434505ee923ef2e609fd4a59e16495c225475bd7a0748bb` |
 
 ## Utilisation
 
 - <http://127.0.0.1:8765> — plateforme (visionneuse, bibliothèque, projets)
 - <http://127.0.0.1:8765/dashboard> — tableau de bord 102 / 39
+- <http://127.0.0.1:8765/agent> — agent local (actions réelles, journal des outils)
 - <http://127.0.0.1:8765/docs> — API complète (BOM, révisions, IA, macros…)
+
+## Agent local (optionnel)
+
+L'agent nécessite un moteur LLM **local** (aucune donnée envoyée) ou une clé API.
+
+- **Ollama (recommandé)** : `ollama pull qwen3.5:9b-32k` puis laisser Ollama
+  tourner. Le hub détecte le modèle et affiche « Local : ollama / … » sur
+  `/agent`. Variables : `AGENT_MODEL` (défaut `qwen3.5:9b-32k`),
+  `AGENT_OLLAMA_URL` (défaut `http://127.0.0.1:11434`).
+- **API cloud (option)** : `AGENT_PROVIDER=openai`, `OPENAI_API_KEY=…`,
+  `AGENT_MODEL=gpt-4o-mini` (ou `OPENAI_BASE_URL` pour un compatible).
+  Dans ce mode les messages quittent le PC.
+
+Outils exposés à l'agent (liste blanche, appels HTTP internes uniquement) :
+stats, recherche/lancement de repo, projets, pièces, génération CAO, macros,
+BOM, where-used. Aucun accès shell.
 
 ## Limites assumées
 
@@ -66,7 +86,7 @@ La base livrée est seedée : catalogue seul, sans données personnelles.
 cd platform_pc
 pip install -r requirements.txt
 python -m uvicorn app:app --host 127.0.0.1 --port 8765
-python -m pytest        # 75 passed, 2 skipped
+python -m pytest        # 84 passed, 2 skipped
 ```
 
 Reconstruction des livrables : `python tools/make_dist.py --build` puis

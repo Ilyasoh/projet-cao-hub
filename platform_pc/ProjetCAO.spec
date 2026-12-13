@@ -3,6 +3,8 @@ from PyInstaller.utils.hooks import collect_submodules
 
 hiddenimports = ['multipart']
 hiddenimports += collect_submodules('uvicorn')
+hiddenimports += collect_submodules('httpx')
+hiddenimports += collect_submodules('httpcore')
 
 
 a = Analysis(

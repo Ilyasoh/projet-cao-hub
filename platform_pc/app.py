@@ -31,6 +31,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import advanced_plm
+import agent
 import hub_launcher
 
 if getattr(sys, "frozen", False):
@@ -1875,10 +1876,16 @@ def dashboard():
     return FileResponse(STATIC / "dashboard.html")
 
 
+@app.get("/agent")
+def agent_page():
+    return FileResponse(STATIC / "agent.html")
+
+
 if STATIC.exists():
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 advanced_plm.register_routes(app)
+agent.register_routes(app)
 
 
 if __name__ == "__main__":

@@ -173,6 +173,8 @@ def build_exe():
         "--add-data", "macros;macros",
         "--collect-submodules", "uvicorn",
         "--hidden-import", "multipart",
+        "--collect-submodules", "httpx",
+        "--collect-submodules", "httpcore",
         "app.py",
     ]
     subprocess.run(cmd, cwd=str(BASE), check=True)

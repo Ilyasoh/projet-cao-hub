@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Projet CAO — Agent</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Segoe UI, Arial, sans-serif; background:#15181d; color:#e8ecf1; height:100vh; display:flex; flex-direction:column; }
+  header { background:#1f4e79; padding:10px 16px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:17px; margin:0; letter-spacing:.5px; }
+  header a { background:#2c6a9e; color:#fff; padding:6px 10px; border-radius:6px; text-decoration:none; font-size:12px; }
+  #engine { font-size:12px; opacity:.9; }
+  #engine.ko { color:#ffb3b3; }
+  main { flex:1; display:flex; flex-direction:column; max-width:900px; width:100%; margin:0 auto; padding:12px 16px; overflow:hidden; }
+  #chat { flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding-right:4px; }
+  .msg { max-width:85%; padding:10px 12px; border-radius:10px; font-size:14px; line-height:1.45; white-space:pre-wrap; }
+  .msg.user { align-self:flex-end; background:#1f6fb2; }
+  .msg.assistant { align-self:flex-start; background:#1b1f26; border:1px solid #333; }
+  .msg.error { align-self:flex-start; background:#4a1f1f; border:1px solid #7d3a3a; }
+  .acts { margin-top:8px; display:flex; flex-direction:column; gap:4px; }
+  .act { font-size:11px; background:#10151c; border:1px solid #2b323d; border-radius:6px; padding:5px 8px; }
+  .act summary { cursor:pointer; color:#9fc7e8; }
+  .act pre { margin:6px 0 0; font-size:10px; white-space:pre-wrap; max-height:150px; overflow:auto; color:#b7c2cf; }
+  .thinking { align-self:flex-start; color:#8a94a6; font-size:13px; padding:6px 2px; }
+  footer { padding:10px 0 14px; }
+  #examples { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; }
+  #examples button { background:#262c36; color:#cfe3f5; border:1px solid #3a4353; border-radius:14px; padding:4px 10px; font-size:11px; cursor:pointer; }
+  .inputrow { display:flex; gap:8px; }
+  #input { flex:1; padding:11px; background:#0d1015; color:#e8ecf1; border:1px solid #3a4353; border-radius:8px; font-size:14px; }
+  #send { padding:0 18px; background:#1d6b3f; color:#d8f5e3; border:0; border-radius:8px; font-size:14px; cursor:pointer; }
+  #send:disabled { opacity:.5; cursor:default; }
+  #reset { padding:0 12px; background:#262c36; color:#cfe3f5; border:1px solid #3a4353; border-radius:8px; cursor:pointer; font-size:12px; }
+</style>
+</head>
+<body>
+<header>
+  <a href="/">← Plateforme</a>
+  <a href="/dashboard">Tableau de bord</a>
+  <h1>AGENT</h1>
+  <span id="engine">Moteur…</span>
+</header>
+
+<main>
+  <div id="chat">
+    <div class="msg assistant">Je suis l'agent du hub. Je peux lancer un repo, créer un projet ou une pièce, générer un STEP, lire le PLM ou exécuter une macro. Demande en français.</div>
+  </div>
+  <footer>
+    <div id="examples">
+      <button>Combien de repos sont lançables ?</button>
+      <button>Lance FreeCAD</button>
+      <button>Liste les projets CAO</button>
+      <button>Explose le BOM du projet Moteur</button>
+    </div>
+    <div class="inputrow">
+      <input id="input" placeholder="Demande à l'agent…" autocomplete="off">
+      <button id="send">Envoyer</button>
+      <button id="reset" title="Effacer la conversation et repartir de zéro">Nouvelle session</button>
+    </div>
+  </footer>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let session = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
+let busy = false;
+
+function addMsg(kind, text) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + kind;
+  div.textContent = text;
+  $('chat').appendChild(div);
+  $('chat').scrollTop = $('chat').scrollHeight;
+  return div;
+}
+
+function addActions(parent, actions) {
+  if (!actions || !actions.length) return;
+  const wrap = document.createElement('div');
+  wrap.className = 'acts';
+  actions.forEach(a => {
+    const d = document.createElement('details');
+    d.className = 'act';
+    const sum = document.createElement('summary');
+    const ok = a.result && a.result.error ? 'ECHEC' : 'OK';
+    sum.textContent = a.action + ' (' + ok + ')';
+    const pre = document.createElement('pre');
+    pre.textContent = JSON.stringify(a.result, null, 1);
+    d.appendChild(sum);
+    d.appendChild(pre);
+    wrap.appendChild(d);
+  });
+  parent.appendChild(wrap);
+}
+
+async function loadEngine() {
+  try {
+    const r = await fetch('/api/agent/info');
+    const info = await r.json();
+    $('engine').textContent = 'Local : ' + info.provider + ' / ' + info.model;
+    if (!info.available) {
+      $('engine').textContent += ' — modele indisponible';
+      $('engine').className = 'ko';
+    }
+  } catch (e) {
+    $('engine').textContent = 'Hub injoignable';
+    $('engine').className = 'ko';
+  }
+}
+
+async function send() {
+  const text = $('input').value.trim();
+  if (!text || busy) return;
+  busy = true;
+  $('send').disabled = true;
+  $('input').value = '';
+  addMsg('user', text);
+  const thinking = document.createElement('div');
+  thinking.className = 'thinking';
+  thinking.textContent = "L'agent travaille (le modele local peut prendre quelques dizaines de secondes)…";
+  $('chat').appendChild(thinking);
+  $('chat').scrollTop = $('chat').scrollHeight;
+  try {
+    const r = await fetch('/api/agent/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: text, session_id: session })
+    });
+    thinking.remove();
+    if (!r.ok) {
+      let detail = r.status + ' ' + r.statusText;
+      try { detail = (await r.json()).detail || detail; } catch (e) {}
+      addMsg('error', 'Erreur : ' + detail);
+      return;
+    }
+    const data = await r.json();
+    const bubble = addMsg('assistant', data.reply || '(reponse vide)');
+    addActions(bubble, data.actions);
+  } catch (e) {
+    thinking.remove();
+    addMsg('error', 'Erreur reseau : ' + e.message);
+  } finally {
+    busy = false;
+    $('send').disabled = false;
+    $('input').focus();
+    $('chat').scrollTop = $('chat').scrollHeight;
+  }
+}
+
+$('send').addEventListener('click', send);
+$('input').addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
+$('reset').addEventListener('click', async () => {
+  await fetch('/api/agent/reset', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: '', session_id: session })
+  }).catch(() => {});
+  session = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
+  $('chat').innerHTML = '';
+  addMsg('assistant', 'Nouvelle session. Que veux-tu faire ?');
+});
+document.querySelectorAll('#examples button').forEach(b =>
+  b.addEventListener('click', () => { $('input').value = b.textContent; send(); }));
+loadEngine();
+</script>
+</body>
+</html>
