@@ -44,7 +44,7 @@ La base livrée est seedée : catalogue seul, sans données personnelles.
 
 | Fichier | SHA-256 |
 |---|---|
-| `ProjetCAO_Setup.exe` | `defad4a8010f95798434ed54f15d2f08f7e090adcdada9bb1e9b8642d32143e8` |
+| `ProjetCAO_Setup.exe` | `fd6505eafcb598f060a2216880b43aae81c2ebf036c4eeffde5dfdeebd49a698` |
 | `ProjetCAO_portable.zip` | `bfa54750dd84bfc595c4a95b9b92ca8f0fe1095ad71fa6ff74b4ba12f147b7e1` |
 
 ## Utilisation

@@ -3,7 +3,7 @@
 ; Build : tools\build_installer.bat  -> platform_pc\dist\ProjetCAO_Setup.exe
 
 #define MyAppName "Projet CAO"
-#define MyAppVersion "0.2.0"
+#define MyAppVersion "0.3.0"
 #define MyAppExeName "ProjetCAO.exe"
 
 [Setup]
@@ -30,9 +30,9 @@ Source: "..\dist\portable\ProjetCAO\*"; DestDir: "{app}"; Flags: ignoreversion r
 Source: "..\dist\portable\ProjetCAO\master.db"; DestDir: "{app}"; Flags: onlyifdoesntexist uninsneveruninstall
 
 [Icons]
-Name: "{userprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"
-Name: "{userdesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{userprograms}\{#MyAppName}"; Filename: "{app}\Demarrer.bat"; WorkingDir: "{app}"; IconFilename: "{app}\{#MyAppExeName}"
+Name: "{userdesktop}\{#MyAppName}"; Filename: "{app}\Demarrer.bat"; WorkingDir: "{app}"; IconFilename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 Name: "{userstartup}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Tasks: autostart
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "Demarrer le hub maintenant"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Demarrer.bat"; Description: "Demarrer le hub et ouvrir le navigateur"; Flags: nowait postinstall skipifsilent
